@@ -1,0 +1,15 @@
+{
+  // Puts dist/ online at https://tet.wotda.app. `pnpm run deploy` builds it and uploads it.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // What Cloudflare calls it. It stays, although the repo has another name: a new name would put up a second one beside it.
+  "name": "home-for-tet",
+  "compatibility_date": "2026-12-28",
+  "send_metrics": false,
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "tet.wotda.app", "custom_domain": true }]
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.wrangler/
+.DS_Store
+
+# What the tools make: trailers, covers, press pictures, pictures of whole trips.
+launch/
+playthrough/
+
+# What belongs to one computer only.
+.env*
+.dev.vars*
+.claude/
+archive/

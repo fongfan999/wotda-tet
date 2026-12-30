@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Home for Tết</title>
+    <meta name="description" content="Pile the gifts on your motorbike and ride 1,700 km home for the Vietnamese New Year. A small free game. It’s the Year of the Goat. Try not to lose the goat." />
+    <meta name="theme-color" content="#1d1b45" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <link rel="apple-touch-icon" href="./icon-home.png" />
+    <!-- No canonical address here: Facebook would open that one instead of the trip a friend has sent. -->
+    <link rel="alternate" hreflang="en" href="%VITE_SITE%/" />
+    <link rel="alternate" hreflang="vi" href="%VITE_SITE%/vi/" />
+    <!-- What people see when the link is pasted somewhere. VITE_SITE is the address the game lives at. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Home for Tết" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Home for Tết" />
+    <meta property="og:description" content="Pile the gifts on your motorbike. Ride 1,700 km home for the Vietnamese New Year. It’s the Year of the Goat. Try not to lose the goat." />
+    <meta property="og:image" content="%VITE_SITE%/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true">
+      <filter id="cut" x="-4%" y="-8%" width="108%" height="116%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" />
+        <feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
+    <canvas id="stage"></canvas>
+    <main id="page" class="dark" style="--sky: #1d1b45">
+      <header id="title">
+        <h1 data-text="Home for Tết">Home for Tết</h1>
+        <p class="pitch">Tết is New Year in Vietnam. Everybody goes home.</p>
+        <p class="note">Packing…</p>
+      </header>
+    </main>
+    <script>
+      // Inside other apps Android makes letters bigger, as the phone's settings say, but not the paper they are printed on.
+      // The letters here are big already, so they stay as they are.
+      var letter = document.body.appendChild(document.createElement('span'))
+      letter.textContent = 'M'
+      letter.style.cssText = 'position: absolute; font: 100px/1 serif'
+      if (letter.offsetHeight) document.documentElement.style.setProperty('--letters', 100 / letter.offsetHeight)
+      letter.remove()
+
+      // If the game does not arrive, say so. After that the page looks after itself.
+      addEventListener('error', function () {
+        var page = document.getElementById('page')
+        if (page && !page.hasAttribute('data-phase')) page.querySelector('.note').textContent = 'The game did not load. Please open this page again.'
+      }, true)
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

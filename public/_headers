@@ -1,0 +1,9 @@
+# no-transform stops Cloudflare adding its visitor-counting script to the pages.
+# The About box promises that nothing leaves the player's device.
+/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+# These names change whenever their content does.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

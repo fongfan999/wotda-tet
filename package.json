@@ -1,0 +1,35 @@
+{
+  "name": "wotda-tet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Home for Tết: pile gifts on a motorbike in Saigon and ride 1,700 km home for the Vietnamese New Year. A browser game.",
+  "homepage": "https://tet.wotda.app",
+  "repository": "github:fongfan999/wotda-tet",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --port 5188 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "check": "pnpm build && pnpm test",
+    "preview": "vite preview --port 5189 --strictPort",
+    "trips": "node scripts/trips.ts",
+    "deploy": "pnpm build && wrangler deploy"
+  },
+  "dependencies": {
+    "@fontsource-variable/phudu": "^6.0.1",
+    "@fontsource/be-vietnam-pro": "^6.0.1",
+    "planck": "1.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi" data-root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Về Quê Ăn Tết</title>
+    <meta name="description" content="Chất quà lên xe máy, chạy 1.700 cây số từ Sài Gòn về quê ăn Tết. Trò chơi nhỏ, miễn phí, chơi ngay trên trình duyệt. Rơi gì cũng được, trừ con dê." />
+    <meta name="theme-color" content="#1d1b45" />
+    <link rel="icon" type="image/png" href="../icon.png" />
+    <link rel="apple-touch-icon" href="../icon-home.png" />
+    <!-- No canonical address here: Facebook would open that one instead of the trip a friend has sent. -->
+    <link rel="alternate" hreflang="en" href="%VITE_SITE%/" />
+    <link rel="alternate" hreflang="vi" href="%VITE_SITE%/vi/" />
+    <!-- What people see when the link is pasted somewhere. VITE_SITE is the address the game lives at. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Về Quê Ăn Tết" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:title" content="Về Quê Ăn Tết" />
+    <meta property="og:description" content="Chất quà lên xe máy, chạy 1.700 cây số về quê ăn Tết. Rơi gì cũng được, trừ con dê." />
+    <meta property="og:image" content="%VITE_SITE%/share-vi.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true">
+      <filter id="cut" x="-4%" y="-8%" width="108%" height="116%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" />
+        <feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
+    <canvas id="stage"></canvas>
+    <main id="page" class="dark" style="--sky: #1d1b45">
+      <header id="title">
+        <h1 data-text="Về Quê Ăn Tết">Về Quê Ăn Tết</h1>
+        <p class="pitch">Tết đến là ai cũng về nhà.</p>
+        <p class="note">Đang xếp đồ…</p>
+      </header>
+    </main>
+    <script>
+      // Inside other apps Android makes letters bigger, as the phone's settings say, but not the paper they are printed on.
+      // The letters here are big already, so they stay as they are.
+      var letter = document.body.appendChild(document.createElement('span'))
+      letter.textContent = 'M'
+      letter.style.cssText = 'position: absolute; font: 100px/1 serif'
+      if (letter.offsetHeight) document.documentElement.style.setProperty('--letters', 100 / letter.offsetHeight)
+      letter.remove()
+
+      // If the game does not arrive, say so. After that the page looks after itself.
+      addEventListener('error', function () {
+        var page = document.getElementById('page')
+        if (page && !page.hasAttribute('data-phase')) page.querySelector('.note').textContent = 'Trò chơi chưa tải được. Bạn mở lại trang này giúp nhé.'
+      }, true)
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
