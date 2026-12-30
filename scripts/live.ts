@@ -12,7 +12,7 @@ if (!folder) throw new Error('Where should the pictures go?  node scripts/live.t
 mkdirSync(folder, { recursive: true })
 
 /** What is online has no window.game. The studio waits for it, so here it is the part of the trip the page is in. */
-const READY = `Object.defineProperty(window, 'game', { get: () => document.querySelector('#page')?.dataset.phase });
+const READY = `Object.defineProperty(window, 'game', { get: () => document.querySelector('#where') ? 'where' : document.querySelector('#page')?.dataset.phase });
   window.__errors = []; addEventListener('error', (e) => __errors.push(e.message)); addEventListener('unhandledrejection', (e) => __errors.push(String(e.reason)))`
 /** Nothing is sent to anybody. What would have been sent is written down. */
 const COPY = `Object.defineProperty(navigator, 'clipboard', { get: () => ({ writeText: (t) => (window.__sent = t, Promise.resolve()) }) })`
@@ -37,10 +37,17 @@ await Promise.all(PLAYERS.map(async ({ name, path, w, h, touch, before, rack }) 
   const press = (words: string): Promise<unknown> => s.run(`[...document.querySelectorAll('button')].find((b) => b.offsetParent && /${words}/i.test(b.textContent)).click(); 0`)
   const phase = `document.querySelector('#page').dataset.phase`
 
+  // First of all the game asks where you are from.
+  if (await s.run(`!!document.querySelector('#where')`)) {
+    await shot('0-where')
+    await s.run(`[...document.querySelectorAll('#where .stone')].find((b) => /^Quảng Ngãi/.test(b.textContent)).click(); 0`)
+    for (let i = 0; i < 400 && !(await s.run(`window.__tick(16), !!${phase}`).catch(() => false)); i++) await new Promise((r) => setTimeout(r, 25))
+    await s.run(`${HANDS}; 0`)
+  }
   await s.run('__pass(4)')
   await shot('1-room')
-  await press('coming home|^con về')
-  await s.run('__pass(6)')
+  for (let i = 0; i < 40 && (await s.run(`${phase} === 'room'`)); i++) await s.run(`document.querySelector('#answer:not([hidden])')?.click(); __pass(1)`)
+  await s.run('__pass(5)')
   for (let i = 0; i < 4; i++) {
     if (touch) {
       await s.finger('touchStart', w * rack[0], h * rack[1])
@@ -62,6 +69,10 @@ await Promise.all(PLAYERS.map(async ({ name, path, w, h, touch, before, rack }) 
     if (await s.run(`!document.querySelector('#notYet').hidden`)) {
       await shot('4-dinner')
       await s.run(`document.querySelector('#notYet').click(); 0`)
+    }
+    if (await s.run(`!!document.querySelector('#tets[open]')`)) {
+      if (i % 6 === 0) await shot('4-tets')
+      await s.run(`[...document.querySelectorAll('#tets .seal')].findLast((b) => b.offsetParent)?.click(); 0`)
     }
     card = await s.run(`!!document.querySelector('#card img') && !document.querySelector('#card').hidden`)
   }

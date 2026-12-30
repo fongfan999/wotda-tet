@@ -9,7 +9,7 @@ interface Found { seed: number; n: number; aboard: number; top: string; high: nu
 if (!isMainThread) {
   const { jobs, x } = workerData as { jobs: [number, number][]; x: number }
   for (const [seed, n] of jobs) {
-    const t = new Trip(seed, { first: rng(seed ^ 0x7a11)() < 0.22, maiden: false, known: true })
+    const t = new Trip(seed, { first: rng(seed ^ 0x7a11)() < 0.22, known: true })
     for (let i = 0; i < 60; i++) t.step()
     t.drain()
     const by = careful(() => t, () => t.go(), () => undefined)

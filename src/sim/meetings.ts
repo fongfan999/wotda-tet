@@ -1,4 +1,4 @@
-import { LENGTH, PLACES, type PlaceId, type Road } from './road.ts'
+import { LENGTH, fromOf as from, passes, type PlaceId, type Road } from './road.ts'
 
 /**
  * Whom you meet on the road home. Each meeting is a short scene that follows its own clock; what you do decides how it goes. Nothing here
@@ -58,24 +58,30 @@ export interface Friend {
   later?: number
 }
 
-const from = (id: PlaceId): number => (id === 'city' ? 0 : PLACES.find((p) => p.id === id)!.from)
+/** The first of these places that is on your way, and so many metres into it. Not everybody comes through all of them. */
+const first = (...spots: readonly (readonly [PlaceId, number])[]): readonly [PlaceId, number] => spots.find(([id]) => passes(id)) ?? spots[0]!
+const at = (...spots: readonly (readonly [PlaceId, number])[]): number => ((id, more) => from(id) + more)(...first(...spots))
+const friendly = (offset: number, joins: number, later: number | undefined, ...doors: readonly (readonly [PlaceId, number])[]): Friend => {
+  const [home, door] = first(...doors)
+  return { offset, joins: Math.min(from('rubber'), from('mekong'), from('vungtau')) + joins, home, door, ...(later !== undefined && { later }) }
+}
 
 export const FRIENDS: readonly Friend[] = [
-  { offset: 3.5, joins: from('rubber') + 9, home: 'lantern', door: 27 },
-  { offset: 6, joins: from('rubber') + 13, home: 'river', door: 34 },
-  { offset: -3.7, joins: from('rubber') + 17, home: 'caves', door: 27, later: 3.5 },
+  friendly(3.5, 9, undefined, ['lantern', 27], ['mai', 24], ['vinhhy', 32], ['dunes', 41], ['market', 34], ['vungtau', 46]),
+  friendly(6, 13, undefined, ['river', 34]),
+  friendly(-3.7, 17, 3.5, ['caves', 27], ['lyson', 41], ['bay', 38]),
 ]
 export const doorOf = (f: Friend): number => from(f.home) + f.door
 
 /** Where the officers have parked. */
-export const POLICE_X = from('dunes') + 25
+export const POLICE_X = at(['dunes', 25], ['mekong', 28], ['vungtau', 26])
 /** The low house after the pass, and the stretch of road in front of it where a beep can be heard inside. */
 export const HOUSE_X = from('ngang') + 24
 export const EARSHOT = [HOUSE_X - 22, HOUSE_X - 6] as const
 /** The family with the bear, after the police. They are going your way, and it is a long way for somebody of four. The last time they are home. */
 export const BEARS: readonly { x: number; door?: number }[] = [
-  { x: from('dragon') + 4 },
-  { x: from('karst') + 15, door: from('karst') + 46.4 },
+  ...(passes('dragon') ? [{ x: from('dragon') + 4 }] : []),
+  ...(passes('karst') ? [{ x: from('karst') + 15, door: from('karst') + 46.4 }] : []),
 ]
 /** Where Dad sits, on his bucket, by the village gate, and where you stop in front of him. */
 export const DAD_X = LENGTH - 5.6
@@ -90,23 +96,25 @@ export const LEGAL = 2
 const meeting = (who: Who, x: number, look = 0): Meeting => ({ who, look, x, aim: 0, state: 'to come', t: 0, since: 0, beat: '', script: [], at: x, v: 0, lane: 1 })
 
 export function plan(road: Road): Meeting[] {
-  const [first = -99, second = -99] = road.hazards.filter((h) => h.shown).map((h) => h.x)
-  return [
+  const [one = -99, two] = road.hazards.filter((h) => h.shown).map((h) => h.x)
+  const all: Meeting[] = [
     // She needs some 40 metres to come up, cut in, and tell you.
-    { ...meeting('ninja', first - 41, 0), aim: first },
+    { ...meeting('ninja', one - 41, 0), aim: one },
     meeting('police', POLICE_X),
-    meeting('coach', from('bay') + 9, 0),
+    meeting('coach', at(['bay', 9], ['market', 29]), 0),
     // The same coat again. Nobody ever notices.
-    { ...meeting('ninja', from('cape') + 1, 1), aim: second },
+    ...(two === undefined ? [] : [{ ...meeting('ninja', from('cape') + 1, 1), aim: two }]),
     // Pink trees on their way south, through the fields of yellow ones.
     meeting('coach', from('mai') + 12, 1),
     // The coach has been to all the other villages. It is cold up here, the window has misted up, and she has drawn something on it.
     meeting('coach', from('pass') + 26, 2),
     meeting('house', EARSHOT[0]),
     meeting('ninja', LENGTH - 46, 2),
-    ...FRIENDS.map((f, i) => meeting('friend', f.joins, i)),
+    ...FRIENDS.map((f, i) => meeting('friend', f.joins + (passes(f.home) ? 0 : Infinity), i)),
     { ...meeting('dad', LENGTH - 26), at: DAD_X },
   ]
+  // Whoever lives at a place that is not on your way is not there.
+  return all.filter((m) => Number.isFinite(m.x))
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
@@ -233,7 +241,7 @@ const ARRIVING: readonly Beat[] = [['whistle', 0.9], ['bears', 2], ['sir', 1.7],
 const STOPPED: readonly Beat[] = [['salute', 1.3], ['measure', 1.5], ['metres', 1]]
 /** He says what it is not. What it is, the board says. */
 const OVER: readonly Beat[] = [['limit', 1.8], ['oversize', 1.7], ['board', 0.9]]
-const GOAT: readonly Beat[] = [['stare', 0.8], ['where', 1.6], ['baa', 1], ['they', 2], ['helmet', 0.8], ['beep', 2.9], ['home', 3.3], ['go', 2.4]]
+const GOAT: readonly Beat[] = [['stare', 0.8], ['where', 1.6], ['baa', 1], ['they', 2], ['helmet', 0.8], ...(passes('ngang') ? [['beep', 2.9], ['home', 3.3]] as const : []), ['go', 2.4]]
 const WHISTLE: readonly Beat[] = [['whistle', 0.9]]
 const AGAIN: readonly Beat[] = [['again', 1.4], ['measure', 1.5], ['metres', 1.2], ['salute', 1.8], ['go', 0.7]]
 
@@ -295,7 +303,8 @@ function friend(m: Meeting, ride: Ride, dt: number, turn: (beat: string) => void
   // Nobody says hello to somebody whose fridge has just fallen off.
   if (m.beat === 'join' && m.t > 3.4 && ride.calm > 2.5) turn('along')
   // Nobody stays to watch while the police measure somebody else's load, or gets in the way of a woman who is signalling.
-  const beside = f.later === undefined ? f.offset : f.offset + (f.later - f.offset) * ease((ride.x - doorOf(FRIENDS[m.look - 1]!) - 4) / 22)
+  const before = FRIENDS[m.look - 1]
+  const beside = f.later === undefined ? f.offset : f.offset + (f.later - f.offset) * (before && passes(before.home) ? ease((ride.x - doorOf(before) - 4) / 22) : 1)
   const want = ride.x + (busy ? busy : beside + Math.sin(m.t * 0.7 + m.look * 2) * 0.35)
   const pull = clamp((want - m.at) * 1.5, -3.2, 3.6)
   m.v += (Math.max(0, ride.speed + pull) - m.v) * Math.min(1, dt * 3.2)

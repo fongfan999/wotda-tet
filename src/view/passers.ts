@@ -8,7 +8,7 @@ import { FAR_EDGE } from './road.ts'
 import { clamp } from './stage.ts'
 
 /** How many others are about at once. Where nothing is said, you have the road to yourself. */
-const BUSY: Partial<Record<PlaceId, number>> = { city: 4, rubber: 1, dunes: 1, cham: 1, bay: 2, cape: 1, mai: 2, lantern: 1, dragon: 2, river: 1, karst: 1 }
+const BUSY: Partial<Record<PlaceId, number>> = { city: 4, rubber: 1, dunes: 1, cham: 1, bay: 2, cape: 1, mai: 2, lantern: 1, dragon: 2, river: 1, karst: 1, vungtau: 2, vinhhy: 1, eogio: 1, lyson: 1, lam: 1, halong: 1, terraces: 1, highland: 1, mekong: 2, market: 1 }
 /** Those who belong to the big city, and set off with you. */
 const TOWN = ['t7', 't3', 't5', 't11', 't2', 't0', 't6']
 
@@ -124,7 +124,8 @@ export class PassersPainter {
 
   /** Grandmother's door. It has been wide enough for everybody so far. */
   private door(trip: Trip): void {
-    const x = BEARS.at(-1)!.door!
+    const x = BEARS.at(-1)?.door
+    if (x === undefined) return
     const [left, right] = this.people.stage.span(2)
     if (x < left || x > right || !COMPANIES.friends?.cuts['door3']) return
     const home = this.road.some((p) => (p.home ?? 0) > 0.7) || (this.met === BEARS.length && !this.road.some((p) => p.bears !== undefined))

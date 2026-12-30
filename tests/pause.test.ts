@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { goodSpot } from '../scripts/bots.ts'
+import { goodSpot } from '../src/sim/spot.ts'
 import type { GiftId } from '../src/sim/gifts.ts'
 import { DT, Trip } from '../src/sim/trip.ts'
 import { SEEDS } from './trips.ts'

@@ -1,9 +1,10 @@
-/** Records the sound of one whole trip, from the room to the flute: PORT=… node scripts/listen.ts <seed> <out.wav> [store json] */
+/** Records the sound of one whole trip, from the room to the flute: PORT=… node scripts/listen.ts <seed> <out.wav> [store json] [hometown]
+ *  The trip is over in a minute, but putting its sound together takes several, and more the longer the road is. */
 import { writeFileSync } from 'node:fs'
 import { HANDS, Studio } from './studio.ts'
 
-const [seed = '7', out = 'trip.wav', store = '{}'] = process.argv.slice(2)
-const s = await Studio.open(`http://localhost:${process.env['PORT'] ?? '5188'}/?trip=${seed}`, 320, 200, 1, 330, false, `try { localStorage.setItem('home-for-tet', '${store}') } catch {}`)
+const [seed = '7', out = 'trip.wav', store = '{}', que = 'ha-noi'] = process.argv.slice(2)
+const s = await Studio.open(`http://localhost:${process.env['PORT'] ?? '5188'}/?que=${que}&trip=${seed}`, 320, 200, 1, 330, false, `try { localStorage.setItem('home-for-tet', '${store}') } catch {}`)
 await s.run(HANDS)
 const marks: string[] = []
 let t = 0
@@ -28,7 +29,7 @@ await s.run(`__zero(); 0`)
 await poke(160)
 mark('room')
 await tick(4)
-if (await s.run('game.view.inside')) await s.run('game.answered(); 0')
+for (let i = 0; i < 30 && (await s.run('game.view.inside')); i++) await tick(1, `document.querySelector('#answer:not([hidden])')?.click()`)
 await tick(4)
 mark('packing')
 await s.run('game.pack(9); 0')
@@ -48,6 +49,7 @@ let late = false
 for (let i = 0; i < 260 && !(await s.run<boolean>('!!document.querySelector("#card img")')); i++) {
   await tick(0.5)
   if (!late && (await s.run<number>('game.trip.clock')) >= 96) mark('midnight'), (late = true)
+  if (await s.run('!!document.querySelector("#tets[open]")')) mark('how many Tếts'), await tick(6), await s.run('document.querySelector("#tets .quiet button:last-child").click(); 0')
   if (await s.run('!document.querySelector("#notYet").hidden')) await s.run('document.querySelector("#notYet").click(); 0')
 }
 mark('the card')

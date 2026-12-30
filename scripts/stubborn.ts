@@ -3,7 +3,7 @@
  * Nobody may be run over, and everybody has to get home.  node scripts/stubborn.ts <held|taps> [from seed] [count]
  */
 import { DT, Trip } from '../src/sim/trip.ts'
-import { goodSpot } from './bots.ts'
+import { goodSpot } from '../src/sim/spot.ts'
 
 const [mode = 'held', from = '1', count = '12'] = process.argv.slice(2)
 const pack = (t: Trip, most = 99): void => {

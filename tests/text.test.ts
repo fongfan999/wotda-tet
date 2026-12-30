@@ -51,15 +51,15 @@ describe('words', () => {
 
   it('tells friends the truth about one gift, and about none', () => {
     const { en, vi } = WORDS
-    expect(en.shareText(11, 8, true)).toBe('I got 8 of 11 gifts home for Tết on one motorbike. Same gifts, same road: your turn.')
-    expect(en.shareText(9, 9, true)).toBe('I got all 9 gifts home for Tết on one motorbike. Same gifts, same road: your turn.')
-    expect(en.shareText(1, 1, false)).toBe('I got my one gift home for Tết on a motorbike.')
+    expect(en.shareText(11, 8, true)).toBe('I got 8 of 11 gifts home to Hà Nội for Tết on one motorbike. Same gifts, same road: your turn.')
+    expect(en.shareText(9, 9, true)).toBe('I got all 9 gifts home to Hà Nội for Tết on one motorbike. Same gifts, same road: your turn.')
+    expect(en.shareText(1, 1, false)).toBe('I got my one gift home to Hà Nội for Tết on a motorbike.')
     expect(en.shareText(3, 0, true)).toBe('I left Saigon with 3 gifts on my motorbike and got home for Tết with none. Your turn.')
-    expect(en.shareText(0, 0, true)).toBe('I rode 1,700 km home for Tết with nothing but the dog.')
-    expect(vi.shareText(11, 8, true)).toBe('Chở 11 món quà về quê ăn Tết, đến nhà còn 8. Đồ y chang, đường y chang: tới lượt bạn.')
-    expect(vi.shareText(9, 9, false)).toBe('Chở 9 món quà về quê ăn Tết, đến nhà đủ cả 9.')
-    expect(vi.shareText(3, 0, false)).toBe('Chở 3 món quà về quê ăn Tết, đến nhà chẳng còn món nào.')
-    expect(vi.shareText(0, 0, true)).toBe('Chạy 1.700 cây số về quê ăn Tết, trên xe chỉ có mỗi con chó.')
+    expect(en.shareText(0, 0, true)).toBe('I rode 1,700 km home to Hà Nội for Tết with nothing but the dog.')
+    expect(vi.shareText(11, 8, true)).toBe('Chở 11 món quà về Hà Nội ăn Tết, đến nhà còn 8. Đồ y chang, đường y chang: tới lượt bạn.')
+    expect(vi.shareText(9, 9, false)).toBe('Chở 9 món quà về Hà Nội ăn Tết, đến nhà đủ cả 9.')
+    expect(vi.shareText(3, 0, false)).toBe('Chở 3 món quà về Hà Nội ăn Tết, đến nhà chẳng còn món nào.')
+    expect(vi.shareText(0, 0, true)).toBe('Chạy 1.700 cây số về Hà Nội ăn Tết, trên xe chỉ có mỗi con chó.')
   })
 
   it('says on the card what has become of the gifts, the way a person would', () => {

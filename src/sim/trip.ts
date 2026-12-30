@@ -1,6 +1,6 @@
 import { Box, Chain, Circle, Polygon, Vec2, WheelJoint, World, type Body, type Shape } from 'planck'
 import { GIFTS, giftQueue, type GiftId } from './gifts.ts'
-import { EDGE, LENGTH, PLACES, buildRoad, hourAt, placeAt, type Hazard, type PlaceId, type Road } from './road.ts'
+import { EDGE, LENGTH, buildRoad, fromOf, hourAt, placeAt, type Envelope, type Hazard, type PlaceId, type Road } from './road.ts'
 import { BEARS, EARSHOT, GATE_STOP, HOUSE_X, LEGAL, PORCH, gust, hurry, listens, plan, ridesOff, ridingOff, step as meet, type Meeting } from './meetings.ts'
 import { rng, type Rng } from './rng.ts'
 import { FEEL } from './feel.ts'
@@ -13,23 +13,37 @@ export const AXLE = 0.62
 /** The luggage rack behind the rider, in the bike's own frame (origin between the axles). */
 export const RACK = { back: -1.4, front: -0.09, top: 0.6 } as const
 export const BASKET = { x: 0.82, y: 0.42, half: 0.17, wall: 0.24 } as const
-/** Metres per second, flat out: about 30 km/h in the picture. */
-export const MAX_SPEED = 8.5
+/** Metres per second, flat out. Whoever takes one obstacle after another without losing anything gets into a flow, and faster by `FLOW` for each, up to `MOST`. */
+export const MAX_SPEED = 8.8
+const [FLOW, MOST] = [0.4, 3.2]
+/** How fast a hop leaves the road, in metres a second, and how long the legs need until the next one. */
+const HOP = 3.3
+const REST = 0.28
+/** A thumb that is a moment early still means it. */
+const EARLY = 0.13
+/** From the road up to here an envelope is within reach of somebody riding. */
+const REACH = 1.96
+/** So many envelopes hang in one arc, and whoever gets them all gets so many seconds. */
+export const ARC = 5
+export const EXTRA = 1
 
 const PULL = 2.7
 const COAST = 2.8
 const BRAKE = 6.5
 /** Seconds the bike keeps pulling after a tap, from a standstill. */
 const TAP = 0.65
-/** Metres a second that keep you on time, and how many hours a second of dawdling costs. */
-const PACE = 6
-const DAWDLE = 0.08
+/** Metres a second that get you home at the last minute of the year, the first time and every time after that: each year there is a little more traffic. */
+const PACES = [6, 7.2, 7.7, 8.1, 8.5, 8.9, 9.2] as const
+/** How many seconds animals on the road cost whoever lets them take their time. */
+const WAITS = 3.2
+/** Hours before midnight that a second in hand is worth, and hours after it for each that is missing. */
+const WORTH = 1 / 30
 /** The biggest cave there is, the empty gate, and her parents' house. */
 const QUIET = [HOUSE_X - 76, HOUSE_X + 2] as const
 /** In there it is dark, and there is a forest. Nobody hurries, and nobody knows what time it is. */
-const CAVE = ((from: number) => [from - 6, from + 22] as const)(PLACES.find((p) => p.id === 'doong')!.from)
+const CAVE = ((from: number) => [from - 6, from + 22] as const)(fromOf('doong'))
 /** Nor outside the house where you have promised to beep, nor in the lane at home, where a window lights up for every few metres. */
-const SLOW = [[...CAVE, 4.2], [...EARSHOT, 3.4], [LENGTH - 54, LENGTH, 5.2]] as const
+const SLOW = ([[...CAVE, 4.8], [...EARSHOT, 3.4], [LENGTH - 54, LENGTH, 5.2]] as const).filter(([from]) => from < Infinity)
 /** Midnight, when the year ends. */
 export const MIDNIGHT = 96
 
@@ -50,6 +64,8 @@ export interface Gift {
   gone: boolean
   /** It has missed the bike or fallen off it, and hit the road. */
   landed: boolean
+  /** Somebody careful has put it there: it is tied on as soon as it touches, exactly so. */
+  sure?: { x: number; y: number; angle: number }
   /** Where it was tied, in the bike's own frame. */
   tied: { x: number; y: number; angle: number } | undefined
   age: number
@@ -67,7 +83,16 @@ export type TripEvent =
   /** Somebody has picked up what you have lost: by chance, or because you have stopped and `asked` for it. */
   | { kind: 'helper'; id: GiftId; asked: boolean }
   /** You have taken an obstacle as gently as a careful rider, and everything is still on. How many that makes since you last lost something. */
-  | { kind: 'smooth'; row: number }
+  | { kind: 'smooth'; row: number; over: boolean }
+  /** Off the road, and down on it again, so many metres a second hard. */
+  | { kind: 'hop' }
+  | { kind: 'down'; hard: number }
+  /** A red envelope: how many you have now, and whether it was the last one of a whole arc, which is worth some time. */
+  | { kind: 'envelope'; x: number; y: number; count: number; whole: boolean }
+  /** Somebody's watermelons, under your front wheel. */
+  | { kind: 'splat'; x: number; y: number }
+  /** So many seconds left of the year: 60, 30, and the last ten. */
+  | { kind: 'hurry'; left: number }
   | { kind: 'midnight' }
   /** Somebody you meet does the next thing. */
   | { kind: 'meeting'; meeting: Meeting; beat: string }
@@ -106,7 +131,10 @@ interface Seat { x: number; y: number; angle: number }
 export interface Halt {
   x: number
   clock: number
-  late: number
+  left: number
+  row: number
+  caught: number[]
+  years: number
   helmet: Trip['helmet']
   board: boolean
   measured: number
@@ -126,10 +154,10 @@ export interface Halt {
 export interface Past {
   /** Nobody has shown you yet how to let go: the stand is still down when you set off. */
   first?: boolean
-  /** Your very first way home. */
-  maiden?: boolean
   /** The officers have met you, and the goat has kept its helmet. */
   known?: boolean
+  /** How often you have come home: every year there is more on the road, and less time. */
+  years?: number
   /** Another road than its own, to try things on. */
   road?: Road
   /** Where it was put down. */
@@ -146,6 +174,24 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 const CROSSING_SECONDS: Partial<Record<Hazard['kind'], number>> = { ducks: 3.4, buffalo: 4, sheep: 5.8 }
 /** The road is clear. Then comes one more, and it has questions: when it comes, how long it runs, and how long it stands there. Seconds. */
 export const LAMB = { comes: 4.05, runs: 0.55, looks: 0.65, flock: 4.4, all: CROSSING_SECONDS.sheep! } as const
+
+/** Seconds from the kickstand to the gate, if you are to be home before the year ends. */
+export function budgetOf(road: Road, years: number): number {
+  const waits = road.hazards.filter((h) => !h.safe).length * WAITS
+  // The last stretch goes slowly, and so does the cave. Nobody shall be late for that.
+  const slow = SLOW.reduce((sum, [from, to, pace]) => sum + (to - from) * (1 / pace - 1 / MAX_SPEED), 0)
+  return Math.round(LENGTH / PACES[Math.min(years, PACES.length - 1)]! + waits + slow)
+}
+
+/** The whole arc or row that this envelope hangs in has been caught. */
+function isWhole(all: readonly Envelope[], i: number, caught: ReadonlySet<number>): boolean {
+  let [a, b] = [i, i]
+  while (a > 0 && all[a]!.x - all[a - 1]!.x < 1.6) a--
+  while (b < all.length - 1 && all[b + 1]!.x - all[b]!.x < 1.6) b++
+  if (b - a + 1 < ARC) return false
+  for (let k = a; k <= b; k++) if (!caught.has(k)) return false
+  return true
+}
 
 /** One trip home, from the first gift dropped to the gate. Runs without a screen. */
 export class Trip {
@@ -175,10 +221,24 @@ export class Trip {
   gas = false
   /** Hours since midnight on the 26th. */
   clock = hourAt(0)
-  /** Hours behind time, or ahead of it, by the second. */
-  private late = 0
-  /** Whoever comes home for the first time is home for the last minute of the year, if only just. */
-  private readonly maiden: boolean
+  /** Seconds until the year ends, on the road. Less than nothing: it has ended without you. */
+  left: number
+  /** And how many there were when you set off. */
+  readonly budget: number
+  readonly years: number
+  /** The red envelopes you have caught, by their number on the road, and the melons nobody can sell any more. */
+  readonly caught = new Set<number>()
+  readonly splat = new Set<Hazard>()
+  /** Both wheels are off the road, and since when. */
+  air = 0
+  private legs = 0
+  private wish = 0
+  private fall = 0
+  private flew = false
+  /** You have stopped to look. For so long, the year stands still as well. */
+  looks = false
+  /** The animals have heard your horn. */
+  private hurried = false
   private ridden = 0
   helper: Helper | undefined
   packed: Pose | undefined
@@ -200,7 +260,9 @@ export class Trip {
   private ahead = 0
   private fastest = 0
   private cost = false
-  private row = 0
+  row = 0
+  /** The most in a row on this trip. */
+  longest = 0
   /** A ride that has been picked up stays just as it was put down until somebody touches it. */
   private asleep = false
   private load = 0
@@ -212,9 +274,10 @@ export class Trip {
   private taps = 0
   private dig = 0
 
-  constructor(seed: number, { first = false, maiden = false, known = false, road = buildRoad(seed), halt }: Past = {}) {
+  constructor(seed: number, { first = false, known = false, halt, years = halt?.years ?? 1, road = buildRoad(seed, years) }: Past = {}) {
     this.seed = seed
-    this.maiden = maiden
+    this.years = years
+    this.budget = this.left = budgetOf(road, years)
     this.known = known
     this.helmet = known ? 'goat' : undefined
     this.stand = first ? 0 : undefined
@@ -291,14 +354,14 @@ export class Trip {
 
   /** The ride as it is now, for whoever has to put it down. Only while nothing is going on that nobody could walk back into. */
   halt(): Halt | undefined {
-    const { x, clock, late, helmet, board, measured, beeped, helps, packed } = this
+    const { x, clock, left, row, years, helmet, board, measured, beeped, helps, packed } = this
     if (this.phase !== 'ride' || !packed || this.stand !== undefined || this.helper || x > LENGTH - 48) return undefined
     if (this.crossings.some((c) => c.progress > 0 && c.progress < 1)) return undefined
     const { who = undefined } = this.meetings.find((m) => m.state === 'on' && m.who !== 'friend' && m.beat !== 'gone' && m.beat !== 'quiet') ?? {}
     if (who) return undefined
     const { angle, rear, front } = this.pose()
     return {
-      x, clock, late, helmet, board, measured, beeped, helps, packed,
+      x, clock, left, row, years, caught: [...this.caught], helmet, board, measured, beeped, helps, packed,
       stands: { up: this.chassis.getPosition().y - this.road.y(x), angle, rear, front },
       // One that has come back is there twice: as what fell off, and as what has been handed to you.
       gifts: this.gifts.filter((g, i) => !this.gifts.slice(i + 1).some((later) => later.id === g.id)).map((g) => {
@@ -316,13 +379,14 @@ export class Trip {
   /** On the road again, standing, with everything tied on as it was. */
   private goOn(h: Halt): void {
     const whole = h.meetings.every((m) => Array.isArray(m.script) && [m.t, m.since, m.at, m.v, m.lane].every(Number.isFinite))
-    if (!(h.x > 0 && h.x < LENGTH) || !h.packed?.gifts || !whole || h.meetings.length !== this.meetings.length || h.crossed.length !== this.crossings.length) throw new Error('put down on another road')
+    if (!(h.x > 0 && h.x < LENGTH) || !Number.isFinite(h.left) || !Array.isArray(h.caught) || !h.packed?.gifts || !whole || h.meetings.length !== this.meetings.length || h.crossed.length !== this.crossings.length) throw new Error('put down on another road')
     this.phase = 'ride'
     this.stand = undefined
     this.ridden = 3
     this.asleep = true
     this.queue.length = 0
-    Object.assign(this, { clock: h.clock, late: h.late, helmet: h.helmet, board: h.board, measured: h.measured, beeped: h.beeped, helps: h.helps, packed: h.packed })
+    for (const i of h.caught) this.caught.add(i)
+    Object.assign(this, { clock: h.clock, left: h.left, row: h.row, helmet: h.helmet, board: h.board, measured: h.measured, beeped: h.beeped, helps: h.helps, packed: h.packed })
     h.meetings.forEach((m, i) => Object.assign(this.meetings[i]!, m))
     this.crossings.forEach((c, i) => (c.progress = h.crossed[i]!))
     this.ahead = this.road.hazards.findIndex((z) => z.x + EDGE[z.kind] + AXLE > h.x)
@@ -380,14 +444,17 @@ export class Trip {
     return top
   }
 
-  /** Drop the next gift at x, turned by a number of quarter turns. */
-  drop(x: number, turns = 0): Gift | undefined {
+  /** Drop the next gift at x, turned by a number of quarter turns. `sure`: with both hands, and tied on at once. */
+  drop(x: number, turns = 0, sure = false): Gift | undefined {
     const id = this.next
     if (!id) return undefined
     this.queue.shift()
     const { w, h } = GIFTS[id]
     const [across, up] = turns % 2 ? [h, w] : [w, h]
-    return this.place(id, new Vec2(x, this.surface(x, across) + up / 2 + 0.12), (turns * Math.PI) / 2, 'loose')
+    const [top, angle] = [this.surface(x, across), (turns * Math.PI) / 2]
+    const gift = this.place(id, new Vec2(x, top + up / 2 + 0.12), angle, 'loose')
+    if (sure) gift.sure = { ...this.chassis.getLocalPoint(new Vec2(x, top + up / 2 - 0.005)), angle: angle - this.chassis.getAngle() }
+    return gift
   }
 
   go(): void {
@@ -405,18 +472,15 @@ export class Trip {
     this.asleep = false
     const slope = this.road.slope(this.x)
     if (this.phase === 'ride') {
-      const before = this.clock
       this.ridden += DT
-      // However late you are, it never gets light again before you are home.
-      // Nor does it get later while somebody talks to you, or while you stand and look.
-      if (!this.still) this.late = Math.max(-1.5, this.late + (DT - (DT * Math.max(0, this.speed)) / Math.min(PACE, this.most)) * DAWDLE)
-      this.clock = Math.max(before, hourAt(this.x) + this.delay)
-      if (before < MIDNIGHT && this.clock >= MIDNIGHT) this.events.push({ kind: 'midnight' })
+      this.tick()
       this.scrape()
       this.cross()
       this.meet()
       this.help()
       this.judge()
+      this.fly()
+      this.catch()
     }
     this.drive(slope)
     this.tie()
@@ -426,31 +490,93 @@ export class Trip {
     if (this.phase === 'ride' && this.x > PORCH - 0.4 && Math.abs(this.speed) < 0.15) {
       this.phase = 'home'
       this.arrived = this.pose()
+      if (this.left > 0) this.clock = Math.max(MIDNIGHT - 4.4, MIDNIGHT - 0.02 - this.left * WORTH)
       this.events.push({ kind: 'home' })
     }
   }
 
-  /** The last hour of the year is a long one, and after midnight the hours fly. But it never gets light again before you are home. */
-  private get delay(): number {
-    const { late } = this
-    const [free, more] = this.maiden ? [0.5, 0.72] : [1.4, 3.6]
-    return late < free ? late : free + more * (1 - Math.exp((free - late) / more))
-  }
-
-  /** When you will be home if you go on like this. */
-  get due(): number {
-    return Math.max(this.clock, hourAt(LENGTH) + this.delay)
+  /** The year runs out while you ride. It waits while somebody talks to you, because then there is nothing you could do about it. */
+  private tick(): void {
+    if (this.still || this.looks) return
+    const before = this.left
+    this.left -= DT
+    for (const at of [60, 30, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) if (before > at && this.left <= at) this.events.push({ kind: 'hurry', left: at })
+    if (this.left > 0) this.clock = Math.max(this.clock, Math.min(MIDNIGHT - 0.05, hourAt(this.x)))
+    else {
+      if (before > 0) this.events.push({ kind: 'midnight' })
+      // Ever more slowly: they wait up for you, and it will not get light before you are there.
+      this.clock = MIDNIGHT + 4.6 * (1 - Math.exp((this.left * WORTH) / 4.6))
+    }
   }
 
   private get still(): boolean {
-    if ((Math.abs(this.speed) < 0.3 && !this.gas) || (this.x > CAVE[0] && this.x < CAVE[1])) return true
     return this.meetings.some((m) => m.state === 'on' && ((m.who === 'police' && m.beat !== 'gone') || (m.who === 'dad' && m.beat !== 'sit') || listens(m, this.x)))
   }
 
-  /** The horn. Once is enough. */
+  /** How high the lower of the two wheels is above the road, in metres. */
+  private get height(): number {
+    return Math.min(...[this.rear, this.front].map((w) => w.getPosition().y - WHEEL - this.road.y(w.getPosition().x)))
+  }
+
+  /** Up, with everything that is tied on. Over a hole it saves you from slowing down, if you come down behind it. */
+  hop(): boolean {
+    if (this.phase !== 'ride' || this.asleep || this.stand !== undefined || this.blocked || this.x > LENGTH - 24) return false
+    if (this.air || this.legs > 0 || this.height > 0.12) {
+      this.wish = EARLY
+      return false
+    }
+    this.legs = REST
+    this.wish = 0
+    this.air = DT
+    this.fall = 0
+    for (const body of [this.chassis, this.rear, this.front, ...this.aboard.map((g) => g.body)]) {
+      const v = body.getLinearVelocity()
+      body.setLinearVelocity(new Vec2(v.x, Math.max(0, v.y) + HOP))
+    }
+    this.chassis.setAngularVelocity(this.chassis.getAngularVelocity() * 0.3)
+    this.events.push({ kind: 'hop' })
+    return true
+  }
+
+  private fly(): void {
+    this.legs = Math.max(0, this.legs - DT)
+    if (this.wish > 0) {
+      const left = this.wish - DT
+      if (!this.hop()) this.wish = left
+    }
+    if (!this.air) return
+    this.air += DT
+    this.fall = Math.max(this.fall, -this.chassis.getLinearVelocity().y)
+    if (this.air < 0.12 || this.height > 0.05) return
+    this.air = 0
+    this.events.push({ kind: 'down', hard: this.fall })
+  }
+
+  /** Red envelopes hang over the road. Low ones belong to whoever comes by, high ones to whoever hops. */
+  private catch(): void {
+    const { envelopes } = this.road
+    const [x, up] = [this.x + 0.15, REACH + Math.max(0, this.chassis.getPosition().y - this.road.y(this.x) - WHEEL)]
+    for (const [i, e] of envelopes.entries()) {
+      if (e.x < x - 0.55) continue
+      if (e.x > x + 0.55) break
+      if (e.up > up || this.caught.has(i)) continue
+      this.caught.add(i)
+      const whole = isWhole(envelopes, i, this.caught)
+      if (whole && this.left > 0) this.left += EXTRA
+      this.events.push({ kind: 'envelope', x: e.x, y: this.road.y(e.x) + e.up, count: this.caught.size, whole })
+    }
+  }
+
+  /** Animals are on the road in front of you, and the horn would help. */
+  get flock(): boolean {
+    return this.phase === 'ride' && this.crossings.some((c) => c.progress > 0 && c.progress < 1 && c.hazard.x > this.x)
+  }
+
+  /** The horn. The house only needs to hear it once, but ducks can be told again and again. */
   beep(): void {
     this.asleep = false
-    if (this.beeped || this.phase !== 'ride') return
+    if (this.flock) this.hurried = true
+    if (this.beeped || this.phase !== 'ride' || this.x < EARSHOT[0]) return
     this.beeped = true
     this.events.push({ kind: 'beep' })
   }
@@ -543,10 +669,23 @@ export class Trip {
     if (!h) return
     const half = EDGE[h.kind] + AXLE
     if (this.x < h.x - half) this.cost = false
-    else if (this.x < h.x + half) this.fastest = Math.max(this.fastest, this.speed)
-    else {
-      if (!this.cost && this.fastest && this.fastest <= h.safe + 0.6) this.events.push({ kind: 'smooth', row: ++this.row })
+    else if (this.x < h.x + half) {
+      this.fastest = Math.max(this.fastest, this.speed)
+      if (this.air && Math.abs(this.x - h.x) < 0.9) this.flew = true
+      if (h.kind === 'melons' && !this.air && !this.splat.has(h) && this.x + AXLE > h.x - 0.4) {
+        this.splat.add(h)
+        this.events.push({ kind: 'splat', x: h.x, y: this.road.y(h.x) })
+      }
+    } else {
+      // Nobody gets applause for squashing somebody's melons, however gently.
+      const clean = this.flew || (this.fastest <= h.safe + 0.6 && h.kind !== 'melons')
+      if (!this.cost && this.fastest && clean) {
+        this.longest = Math.max(this.longest, ++this.row)
+        this.events.push({ kind: 'smooth', row: this.row, over: this.flew })
+      }
+      else if (h.kind !== 'planks') this.row = 0
       this.fastest = 0
+      this.flew = false
       this.ahead++
     }
   }
@@ -560,7 +699,8 @@ export class Trip {
         this.events.push({ kind: 'crossing', hazard: c.hazard })
       }
       const was = c.progress
-      c.progress = Math.min(1, was + DT / CROSSING_SECONDS[c.hazard.kind]!)
+      c.progress = Math.min(1, was + (DT * (this.hurried ? 2.1 : 1)) / CROSSING_SECONDS[c.hazard.kind]!)
+      if (c.progress >= 1) this.hurried = false
       const looks = (LAMB.comes + LAMB.runs) / LAMB.all
       if (c.hazard.kind === 'sheep' && was < looks && c.progress >= looks) this.events.push({ kind: 'lamb' })
     }
@@ -575,9 +715,9 @@ export class Trip {
     // Whoever does not touch the horn sounds it anyway, at the last moment. A promise is a promise.
     if (this.x > EARSHOT[1]) this.beep()
     const officer = this.meetings.find((m) => m.who === 'police')!
-    const sister = this.meetings.find((m) => m.who === 'ninja' && m.look === 1)!
+    const sister = this.meetings.find((m) => m.who === 'ninja' && m.look === 1)
     // Friends ride ahead while somebody else needs the road beside you.
-    const busy = officer.state === 'on' && (officer.beat !== 'gone' || officer.since < 9) ? 15 : sister.state === 'on' ? 14 : BEARS.some((b) => this.x > b.x && this.x < b.x + 58) ? 11 : 0
+    const busy = officer.state === 'on' && (officer.beat !== 'gone' || officer.since < 9) ? 15 : sister?.state === 'on' ? 14 : BEARS.some((b) => this.x > b.x && this.x < b.x + 58) ? 11 : 0
     for (const m of this.meetings) {
       if (m.state === 'over') {
         if (ridingOff(m)) ridesOff(m, DT)
@@ -650,7 +790,7 @@ export class Trip {
   /** As fast as one goes here. They let go before it gets dark, and not all at once. */
   private get most(): number {
     const [from, , pace] = SLOW.find(([, to]) => this.x < to) ?? [Infinity, Infinity, MAX_SPEED]
-    return Math.min(MAX_SPEED, Math.sqrt(pace ** 2 + 2 * 2.4 * Math.max(0, from - this.x)))
+    return Math.min(MAX_SPEED + Math.min(MOST, this.row * FLOW), Math.sqrt(pace ** 2 + 2 * 2.4 * Math.max(0, from - this.x)))
   }
 
   private drive(slope: number): void {
@@ -679,6 +819,8 @@ export class Trip {
       if (feet > 0 && this.speed > 0.3) this.chassis.applyForceToCenter(new Vec2(-feet * this.load, 0), true)
       return set(0, BRAKE * this.load * WHEEL + Math.abs(climb), true)
     }
+    // With both wheels in the air there is nothing to push against.
+    if (this.air) return set(Math.max(0, this.speed), 0)
     // Some people tap and never hold. A tap goes on pulling for a moment, less and less the faster you are, and longer for somebody who
     // has done nothing else for a while.
     this.press = this.gas ? this.press + DT : 0
@@ -687,8 +829,11 @@ export class Trip {
     this.pull = this.gas ? long * clamp(1 - this.speed / fast, 0, 1) : Math.max(0, this.pull - DT)
     if (this.gas || this.pull) {
       // Ease away from a standstill, so the load is not left behind. In a rut, push harder until it moves.
-      this.dig = this.speed < 0.7 ? Math.min(1.6, this.dig + DT) : Math.max(0, this.dig - DT * 2)
-      const push = PULL * (clamp(0.3 + this.speed / 3.5, 0.3, 1) + this.dig)
+      this.dig = this.speed < 0.7 ? Math.min(3, this.dig + DT) : Math.max(0, this.dig - DT * 2)
+      const push = PULL * (clamp(0.3 + this.speed / 3.5, 0.3, 1) + Math.min(1.6, this.dig))
+      // A wheel with a washing machine behind it and a melon in front only spins. Then two feet help, more and more.
+      const feet = Math.max(0, this.dig - 0.9) * 5 * this.load
+      if (feet) this.chassis.applyForceToCenter(new Vec2(Math.cos(slope) * feet, Math.sin(slope) * feet), true)
       return set(this.stand === undefined ? this.most : SCRAPING, push * this.load * WHEEL + (this.speed < 1.5 ? Math.max(0, climb) : climb))
     }
     this.dig = 0
@@ -774,7 +919,12 @@ export class Trip {
       if (this.phase === 'pack') {
         if (g.state === 'left') continue
         if (this.grounded.has(g)) this.setState(g, 'left')
-        else if (g.state === 'loose' && g.age > 0.45 && g.body.getLinearVelocity().length() < 0.25 && this.isAboard(g) && this.rests(g)) {
+        else if (g.state === 'loose' && g.sure && g.age > 0.17) {
+          this.setState(g, 'held')
+          g.tied = { ...g.sure }
+          this.events.push({ kind: 'tied', id: g.id })
+          changed = true
+        } else if (g.state === 'loose' && g.age > 0.45 && g.body.getLinearVelocity().length() < 0.25 && this.isAboard(g) && this.rests(g)) {
           this.knot(g)
           this.events.push({ kind: 'tied', id: g.id })
           changed = true

@@ -1,4 +1,4 @@
-import { goodSpot } from '../scripts/bots.ts'
+import { goodSpot } from '../src/sim/spot.ts'
 import { Trip } from '../src/sim/trip.ts'
 
 /** Three ordinary trips, and the ones for two real days. */

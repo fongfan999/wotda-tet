@@ -1,13 +1,20 @@
 import { C, blend, curve, oval, rect, type Path, type Print, type Pt } from './ink.ts'
 
-/** A kilometre stone on National Route 1. */
-export function stone(p: Print, km: string): void {
+/** A kilometre stone. All of them on this road count the way to where you are from. */
+export function stone(p: Print, km: string, home: string, road = 'QL1'): void {
   p.shape(C.white, curve([[-26, 0], [-27, -50], [-17, -76], [0, -82], [17, -76], [27, -50], [26, 0]], false, 5), 2.5)
   p.shape(C.red, curve([[-26.6, -52], [-17, -76], [0, -82], [17, -76], [26.6, -52]], false, 5), 2.2)
-  p.text('QL1', 0, -63, 15, C.white).text('HÀ NỘI', 0, -40, 11).text(km, 0, -20, 21, C.brick)
+  const words = home.toLocaleUpperCase('vi')
+  p.text(road, 0, -63, road.length > 4 ? 12 : 15, C.white).text(km, 0, -20, km.length > 4 ? 17 : 21, C.brick)
+  // Bà Rịa and Vũng Tàu do not fit side by side.
+  const spaces = [...words.matchAll(/ – | /g)]
+  const half = words.length > 12 ? spaces.sort((a, b) => Math.abs(a.index - words.length / 2) - Math.abs(b.index - words.length / 2))[0] : undefined
+  if (!half) return void p.text(words, 0, -40, Math.min(11, 78 / words.length))
+  const lines = [words.slice(0, half.index), words.slice(half.index + half[0].length)]
+  for (const [i, line] of lines.entries()) p.text(line, 0, i ? -35.5 : -43.5, Math.min(8.6, 70 / line.length))
 }
 
-export type SignId = 'bump' | 'hole' | 'planks' | 'ducks' | 'buffalo' | 'sheep'
+export type SignId = 'bump' | 'hole' | 'planks' | 'melons' | 'ducks' | 'buffalo' | 'sheep'
 
 /** Vietnamese warning signs: yellow triangle, red edge, on a red-and-white post. */
 export function sign(p: Print, id: SignId): void {
@@ -17,6 +24,7 @@ export function sign(p: Print, id: SignId): void {
   if (id === 'bump') p.shape(C.black, curve([[-22, -136], [-10, -137], [0, -152], [10, -137], [22, -136]]), 1)
   if (id === 'hole') p.shape(C.black, curve([[-22, -148], [-10, -147], [0, -134], [10, -147], [22, -148], [22, -142], [10, -140], [0, -132], [-10, -140], [-22, -142]], true), 1)
   if (id === 'planks') for (let i = -2; i <= 2; i++) p.line([[i * 8.4 - 3.6, -137], [i * 8.4 + 3.6, -147]], 3.6)
+  if (id === 'melons') for (const [x, y] of [[-11, -142], [11, -142], [0, -156]] as const) p.shape(C.black, oval(x, y, 9, 8), 0.6)
   if (id === 'ducks') p.shape(C.black, curve([[-16, -146], [-8, -141], [4, -144], [6, -157], [13, -158], [18, -154], [13, -150], [12, -138], [0, -134], [-11, -137]], true), 0.6)
   if (id === 'sheep') p.shape(C.black, curve([[-17, -146], [-8, -153], [4, -153], [10, -150], [13, -156], [20, -153], [18, -146], [11, -144], [10, -135], [6, -141], [-8, -141], [-10, -135], [-15, -141]], true, 3), 0.6)
   if (id === 'buffalo') p.shape(C.black, curve([[-20, -147], [-4, -151], [8, -150], [12, -160], [15, -152], [22, -154], [20, -144], [13, -141], [13, -133], [8, -139], [-10, -139], [-12, -133], [-17, -138]], true, 3), 0.6)

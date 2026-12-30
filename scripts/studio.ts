@@ -87,7 +87,7 @@ export class Studio {
   }
 
   /** `scale` is device pixels per CSS pixel. `seconds` is the longest sound that can be recorded. */
-  static async open(url: string, width: number, height: number, scale = 1, seconds = 150, touch = false, before = ''): Promise<Studio> {
+  static async open(url: string, width: number, height: number, scale = 1, seconds = 150, touch = false, before = '', ready = '!!window.game'): Promise<Studio> {
     const s = new Studio()
     const address = await new Promise<string>((done, fail) => {
       let log = ''
@@ -116,7 +116,7 @@ export class Studio {
     await s.send('Page.navigate', { url })
     for (let i = 0; i < 400; i++) {
       await new Promise((done) => setTimeout(done, 25))
-      if (await s.run('window.__tick?.(16), !!window.game').catch(() => false)) return s
+      if (await s.run('window.__tick?.(16), ' + ready).catch(() => false)) return s
     }
     throw new Error(`The game did not start at ${url}. Is the dev server running? (pnpm dev)`)
   }
@@ -168,18 +168,21 @@ export class Studio {
 
   /** Everything heard since `__zero()`: 48,000 pairs of 16-bit samples a second. */
   async samples(seconds: number, from = '__audio'): Promise<Buffer> {
-    const pcm = await this.run<string>(`(async () => {
-      const b = await ${from}.startRendering()
-      const n = Math.min(b.length, Math.round(${seconds} * 48000))
-      const out = new Int16Array(n * 2)
-      const [l, r] = [b.getChannelData(0), b.getChannelData(1)]
-      for (let i = 0; i < n; i++) { out[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32767; out[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32767 }
-      const bytes = new Uint8Array(out.buffer)
-      let s = ''
-      for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768))
-      return btoa(s)
-    })()`)
-    return Buffer.from(pcm, 'base64')
+    await this.run(`(async () => { window.__heard = await ${from}.startRendering() })()`)
+    // A whole trip in one piece is more than the line to the browser can carry.
+    const pieces: Buffer[] = []
+    for (let at = 0; at < seconds; at += 20)
+      pieces.push(Buffer.from(await this.run<string>(`(() => {
+        const [l, r] = [__heard.getChannelData(0), __heard.getChannelData(1)]
+        const first = ${at} * 48000, n = Math.max(0, Math.min(l.length, Math.round(${Math.min(seconds, at + 20)} * 48000)) - first)
+        const out = new Int16Array(n * 2)
+        for (let i = 0; i < n; i++) { out[i * 2] = Math.max(-1, Math.min(1, l[first + i])) * 32767; out[i * 2 + 1] = Math.max(-1, Math.min(1, r[first + i])) * 32767 }
+        const bytes = new Uint8Array(out.buffer)
+        let s = ''
+        for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768))
+        return btoa(s)
+      })()`), 'base64'))
+    return Buffer.concat(pieces)
   }
 
   async sound(seconds: number): Promise<Buffer> {

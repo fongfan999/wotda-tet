@@ -7,7 +7,7 @@ import { postsOf, tasty, type Post } from './scene.ts'
 import { GIFTS, type GiftId } from './sim/gifts.ts'
 import { DAD_X, EXIT, PORCH } from './sim/meetings.ts'
 import { LENGTH, PLACES, type PlaceId } from './sim/road.ts'
-import { AXLE, MIDNIGHT, WHEEL, type Trip, type TripEvent } from './sim/trip.ts'
+import { AXLE, MAX_SPEED, MIDNIGHT, WHEEL, type Trip, type TripEvent } from './sim/trip.ts'
 import type { Speaker } from './story.ts'
 import { WORDS, tetDay, type Lang } from './text.ts'
 import { C } from './art/ink.ts'
@@ -25,6 +25,7 @@ import { FAR_EDGE, RoadPainter } from './view/road.ts'
 import { RoomPainter } from './view/room.ts'
 import { Rolls, Stage, clamp, hash, mix, ridden, smooth } from './view/stage.ts'
 import { StreetPainter } from './view/street.ts'
+import { Treats } from './view/treats.ts'
 import { Weather, type Box } from './view/weather.ts'
 import { YardPainter, type ActorId } from './view/yard.ts'
 
@@ -114,6 +115,10 @@ export class View {
   looking = false
   /** A photograph has no sound, so no words for it either. */
   private still = false
+  /** The red envelopes, and how hard the last landing was. */
+  readonly treats: Treats
+  private jolt = 0
+  private shaken = 0
   private readonly weather: Weather
   private readonly night: Night
   private readonly coat = new Coat()
@@ -142,6 +147,7 @@ export class View {
     this.sprites = sprites
     this.prints = new LandPrints(LANDS, (id, cut) => (id === 'morning' ? this.tomorrow : this.land)?.fine(id, cut) ?? 0)
     this.weather = new Weather(this.stage)
+    this.treats = new Treats(this.stage, sprites)
     this.night = new Night(this.stage)
     this.load = new LoadPainter(this.stage, sprites, this.weather, this.coat)
     this.road = new RoadPainter(this.stage, sprites, this.coat)
@@ -204,12 +210,14 @@ export class View {
   begin(trip: Trip): void {
     this.trip = trip
     this.land = new Landscape(this.stage, this.prints, PLACES, trip.seed)
-    this.land.level = trip.road.y
+    this.land.level = trip.road.bed
     this.land.settle([PLACES[0]!.id])
     this.land.exits = trip.meetings.filter((m) => m.who === 'ninja' && m.look < 2).map((m) => ({ x: m.aim - EXIT, ramp: m.look === 0 }))
     this.posts = postsOf(trip.road)
     this.tasty = tasty(this.posts)
     this.weather.clear()
+    this.treats.clear()
+    this.jolt = 0
     this.load.begin()
     this.yard.begin()
     this.people.begin()
@@ -231,7 +239,7 @@ export class View {
   sleep(): void {
     if (this.tomorrow || !LANDS.morning) return
     this.tomorrow = new Landscape(this.stage, this.prints, [{ id: 'morning', from: LENGTH - 100, to: LENGTH + 60, end: LENGTH }], this.trip.seed)
-    this.tomorrow.level = this.trip.road.y
+    this.tomorrow.level = this.trip.road.bed
     this.tomorrow.settle(['morning'])
     this.people.tomorrow = true
   }
@@ -286,6 +294,16 @@ export class View {
     if (e.kind === 'clack') weather.say('CẠCH!', ...over(trip.x - 0.2, 0.3))
     if (e.kind === 'screech') weather.say('KÉÉÉT!', ...over(trip.x + 1, 1.9))
     if (e.kind === 'midnight') weather.celebrate(9)
+    if (e.kind === 'envelope') this.treats.catch(e.x, e.y)
+    if (e.kind === 'hop') for (const at of [-0.7, -0.3, 0.5]) weather.puff(trip.x + at, trip.road.y(trip.x + at) + 0.08, -1.2 + at, 0.7, 0.55, 9, C.white, true)
+    if (e.kind === 'down' && e.hard > 1.5) {
+      this.jolt = Math.min(1, e.hard / 6)
+      for (const at of [-0.8, 0.8]) weather.puff(trip.x + at, trip.road.y(trip.x + at) + 0.06, at * 1.6 + trip.speed * 0.4, 0.5, 0.5, 10, C.white, true)
+    }
+    if (e.kind === 'splat') {
+      weather.say('BẸP!', e.x, e.y + 0.9)
+      for (let i = 0; i < 12; i++) weather.puff(e.x + (i % 4) * 0.2 - 0.3, e.y + 0.1, trip.speed * 0.45 + ((i * 37) % 11) * 0.3 - 1.6, 1.4 + ((i * 53) % 7) * 0.35, 0.8, 4 + (i % 3) * 2, i % 5 ? '#e8574a' : C.green)
+    }
   }
 
   say(noise: string, x: number, y: number): void {
@@ -356,7 +374,8 @@ export class View {
     land.ground(trip.road)
     land.before()
     road.surface(trip.road, land.tarmac)
-    road.hazards(trip.road)
+    road.hazards(trip.road, trip.splat)
+    if (trip.air) this.shadow(bike)
     // Night goes over the country. The bike and the people on the road have a light of their own.
     this.night.draw(light, [...land.shines, ...people.shines, ...this.lamp(light.dark), ...weather.flashes], trip.phase === 'pack' || trip.phase === 'home' ? undefined : (l) => {
       l.translate(bike.x * 100, -bike.y * 100)
@@ -382,6 +401,7 @@ export class View {
       if (k.id === 'goat' && this.stray) this.goat(this.stray, load.spot(k.body), dt)
       else load.gift(k.id, load.spot(k.body))
     }
+    if (!this.still && trip.phase === 'ride') this.treats.hang(trip)
     load.bike(trip, bike, dt)
     this.officers.gear(trip, this.lang)
     this.officers.tape(trip, this.lang)
@@ -404,8 +424,51 @@ export class View {
     if (land.falling) weather.falling(land.falling, land.clear)
     stage.world()
     if (this.still) return
+    if (trip.phase === 'ride') this.wind(trip.speed)
+    stage.world()
+    this.treats.fly(dt)
     weather.words(dt, this.headroom, this.bubble)
     load.struck(dt)
+  }
+
+  /** What the bike leaves on the road while it is not on it. */
+  private shadow(bike: Spot): void {
+    const { g } = this.stage
+    const { road } = this.trip
+    const up = clamp(bike.y - road.y(bike.x) - WHEEL, 0, 1)
+    g.save()
+    g.translate(bike.x * 100, -road.bed(bike.x) * 100 - 6)
+    g.rotate(-road.slope(bike.x))
+    g.globalAlpha = 0.34 - up * 0.16
+    g.fillStyle = C.black
+    g.beginPath()
+    g.ellipse(-12, 0, 96 - up * 30, 7 - up * 2, 0, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+  }
+
+  /** Faster than anybody rides who has to brake for things. */
+  private wind(speed: number): void {
+    const much = clamp((speed - MAX_SPEED - 0.3) / 2.4, 0, 1)
+    if (!much) return
+    const { stage } = this
+    const { g, w, h, time, cam } = stage
+    g.save()
+    stage.page()
+    g.strokeStyle = '#fffaf0'
+    g.lineCap = 'round'
+    for (let i = 0; i < 13; i++) {
+      const t = (hash(i * 7 + 3) + time * (1.5 + hash(i + 40))) % 1
+      const y = cam.fy - (0.25 + 2.9 * hash(i * 3 + 1)) * cam.scale
+      const long = w * (0.1 + 0.16 * hash(i + 9))
+      g.globalAlpha = much * 0.55 * Math.sin(Math.PI * t)
+      g.lineWidth = 1.4 + 1.6 * hash(i + 21)
+      g.beginPath()
+      g.moveTo(w * (1.15 - t * 1.4), Math.min(y, h))
+      g.lineTo(w * (1.15 - t * 1.4) + long, Math.min(y, h))
+      g.stroke()
+    }
+    g.restore()
   }
 
   /** The fifth morning. There is nobody on the road but you. */
@@ -574,7 +637,11 @@ export class View {
     const ease = (rate: number): number => (first ? 1 : 1 - Math.exp(-dt * rate))
     cam.lead = mix(cam.lead, lead, ease(1.7))
     cam.fx = mix(cam.fx, fx, ease(1.7))
-    cam.fy = mix(cam.fy, fy, ease(1.7))
+    // A hard landing goes through the camera as well, once.
+    const shake = first ? 0 : this.shaken
+    this.jolt *= Math.exp(-dt * 9)
+    this.shaken = Math.sin(this.stage.time * 46) * this.jolt * 7
+    cam.fy = mix(cam.fy - shake, fy, ease(1.7)) + this.shaken
     // Even in a sliver of a window there has to be some picture, or the road would never end.
     cam.scale = mix(cam.scale, Math.max(scale, 16), ease(1.9))
     cam.y = mix(cam.y, y, ease(4))

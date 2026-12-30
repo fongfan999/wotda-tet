@@ -29,7 +29,7 @@ export class RoadPainter {
   /** The surface between two places, for `lineTo`. */
   private along(road: Road, from: number, to: number, dy = 0, back = false): void {
     const { g } = this.stage
-    const { points } = road
+    const points = road.tarmac
     const start = points[0]![0]
     const a = clamp(Math.floor((from - start) / 0.2), 0, points.length - 1)
     const b = clamp(Math.ceil((to - start) / 0.2), 0, points.length - 1)
@@ -73,7 +73,7 @@ export class RoadPainter {
     g.fillStyle = C.black
     g.beginPath()
     this.along(road, left, right, 1.6)
-    const { points } = road
+    const points = road.tarmac
     const start = points[0]![0]
     const i0 = clamp(Math.floor((left - start) / 0.2), 0, points.length - 1)
     const i1 = clamp(Math.ceil((right - start) / 0.2), 0, points.length - 1)
@@ -95,7 +95,7 @@ export class RoadPainter {
     const [left, right] = stage.span(0.6)
     for (const p of posts) {
       if (p.x < left || p.x > right + 14) continue
-      if (p.km && !over) put(g, sprites.stone(p.km), p.x * 100, -trip.road.y(p.x) * 100 - FAR_EDGE * 100 + 4, 0, 1.05)
+      if (p.km && !over) put(g, sprites.stone(p.km, p.road), p.x * 100, -trip.road.y(p.x) * 100 - FAR_EDGE * 100 + 4, 0, 1.05)
       if (!p.sign || trip.phase !== 'ride') continue
       const edge = cam.x + (w - cam.fx - 40) / cam.scale
       const ahead = p.x - trip.x
@@ -105,9 +105,45 @@ export class RoadPainter {
     }
   }
 
-  hazards(road: Road): void {
+  hazards(road: Road, splat: ReadonlySet<Hazard>): void {
     const [left, right] = this.stage.span(6)
-    for (const z of road.hazards) if (z.x > left && z.x < right) this.hazard(z, road)
+    for (const z of road.hazards) if (z.x > left && z.x < right) z.kind === 'melons' ? this.melons(z, road, splat.has(z)) : this.hazard(z, road)
+  }
+
+  /** They were on somebody's motorbike a minute ago. */
+  private melons(z: Hazard, road: Road, splat: boolean): void {
+    const { g } = this.stage
+    const melon = this.sprites.gifts.melon
+    // For the wheels the road is higher where they lie. They themselves lie on what it is without them.
+    const foot = (x: number): number => road.y(z.x - 1.6) + ((road.y(z.x + 1.6) - road.y(z.x - 1.6)) * (x - z.x + 1.6)) / 3.2
+    for (const [i, [dx, up, turn]] of ([[-0.42, 0.06, 0.4], [0.42, 0.07, -0.5], [0.02, 0.12, 1.2], [-0.05, -0.09, -0.2]] as const).entries()) {
+      const x = z.x + dx
+      if (!splat || i === 2) {
+        put(g, melon, x * 100, -(foot(x) + 0.19 + up) * 100, turn, 0.98)
+        continue
+      }
+      // A half, with its red side up, and what has run out of it.
+      const y = -(foot(x) + 0.05 + Math.max(0, up)) * 100
+      g.fillStyle = '#d8453a'
+      g.beginPath()
+      g.ellipse(x * 100, y + 5, 30, 6, 0, 0, Math.PI * 2)
+      g.fill()
+      g.strokeStyle = C.black
+      g.lineWidth = 2
+      g.fillStyle = C.green
+      g.beginPath()
+      g.arc(x * 100, y - 8, 17, 0.1, Math.PI - 0.1)
+      g.closePath()
+      g.fill()
+      g.stroke()
+      g.fillStyle = '#e8574a'
+      g.beginPath()
+      g.ellipse(x * 100, y - 7, 16, 5.4, turn * 0.2, 0, Math.PI * 2)
+      g.fill()
+      g.stroke()
+      g.fillStyle = C.black
+      for (const k of [-8, -2, 4, 9]) g.fillRect(x * 100 + k, y - 8 + Math.abs(k) * 0.12, 2, 3)
+    }
   }
 
   private hazard(z: Hazard, road: Road): void {

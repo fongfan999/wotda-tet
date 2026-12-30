@@ -1,6 +1,7 @@
 import type { SignId } from './art/signs.ts'
 import type { GiftId } from './sim/gifts.ts'
-import { EDGE, LENGTH, PLACES, kmStone, placeAt, type PlaceId, type Road } from './sim/road.ts'
+import { BEARS, FRIENDS, doorOf } from './sim/meetings.ts'
+import { EDGE, LENGTH, PLACES, fromOf, kmLeft, placeAt, type PlaceId, type Road } from './sim/road.ts'
 
 /** Where Mum waits in the yard. */
 export const MUM_X = LENGTH + 5
@@ -19,6 +20,16 @@ const STAGED: Partial<Record<PlaceId, readonly (readonly [number, number])[]>> =
   cham: [[0.7, 2.3], [6.8, 10.9], [29.6, 30.4], [31.9, 37.8]],
   cape: [[26.6, 34.1]],
   mai: [[23.4, 30.1], [31, 37.4]],
+  vungtau: [[13, 17], [32.2, 36.6], [42.8, 45.7]],
+  vinhhy: [[13.8, 15], [18.3, 20.7], [25, 28.4], [37.5, 40.5], [44.3, 47.7], [52.2, 53.6]],
+  mekong: [[15.5, 26], [36.2, 39.5], [43.1, 50.8]],
+  market: [[4.4, 7.7], [16.7, 23.5], [36.4, 40.3], [44.9, 54.9]],
+  eogio: [[5.8, 7.4], [9.1, 10.3], [16.7, 23.3], [28.4, 32.9], [33.9, 36], [40.3, 44.8]],
+  lyson: [[2, 11.7], [16.6, 19.9], [28.1, 36.1], [39, 42.2]],
+  lam: [[7, 10.4], [19.7, 23.6], [29.4, 34], [35.4, 39.6]],
+  halong: [[4.9, 8.4], [16.5, 20.3], [28.2, 33], [34.4, 36.5], [42, 44.9]],
+  terraces: [[6.3, 8.9], [14.9, 20.3], [27.1, 31.3], [32.6, 35], [39, 45]],
+  highland: [[5.4, 9.2], [15.7, 19.4], [20.5, 23], [26.6, 31.3], [33.1, 35.3], [42.5, 45.6]],
   lantern: [[26.9, 29.3], [31.9, 35.3], [37.8, 41]],
   dragon: [[6.5, 8.4]],
   pass: [[10.8, 16.3], [41.6, 44.9], [47.8, 51.6], [54.8, 59.8]],
@@ -33,21 +44,32 @@ export interface Post {
   x: number
   sign?: SignId
   km?: string
+  /** The number of the road, on a kilometre stone. */
+  road?: string
 }
 
+/** Everywhere else it is Highway 1. */
+const ROADS: Partial<Record<PlaceId, string>> = { vungtau: 'QL51', dunes: 'ĐT716', vinhhy: 'ĐT702', halong: 'QL18', terraces: 'QL32', highland: 'QL14', mekong: 'QL80' }
+
 /** The last sign on Hải Vân. A goat with a helmet on takes it along, once everybody has read it. */
-export const tasty = (posts: readonly Post[]): Post | undefined => posts.find((p) => p.sign && p.x > PLACES.find((q) => q.id === 'pass')!.from + 40)
+export const tasty = (posts: readonly Post[]): Post | undefined => posts.find((p) => p.sign && p.x > fromOf('pass') + 40)
+
+/** At their gates stand people who have waited all year to be seen. */
+const GATES = [...FRIENDS.map(doorOf), ...BEARS.flatMap(({ door }) => door ?? [])].filter((x) => x < Infinity)
 
 /** The nearest free spot from which there is still time. `last` is where the obstacle before this one ends. */
 function spot(edge: number, last: number): number {
-  const free = (x: number): boolean => {
-    if (x < last + AFTER) return false
+  const free = (x: number, gates: boolean): boolean => {
+    if (x < last + AFTER || (gates && GATES.some((door) => x > door - 1.4 && x < door + 3.6))) return false
     const { id, from } = placeAt(x)
     const at = x - Math.max(0, from)
     return !(STAGED[id] ?? []).some(([a, b]) => at > a - SIDE && at < b + SIDE)
   }
-  for (let off = LEAST; off <= MOST; off += 0.05) if (free(edge - off)) return edge - off
-  for (let off = LEAST; off > NEAREST; off -= 0.05) if (free(edge - off)) return edge - off
+  // Better in front of a gate than too late.
+  for (const gates of [true, false]) {
+    for (let off = LEAST; off <= MOST; off += 0.05) if (free(edge - off, gates)) return edge - off
+    for (let off = LEAST; off > NEAREST; off -= 0.05) if (free(edge - off, gates)) return edge - off
+  }
   return edge - LEAST
 }
 
@@ -59,7 +81,7 @@ export function postsOf(road: Road): readonly Post[] {
     // The first one stands behind the barber and his guests.
     const middle = Math.max(16, p.from + (Math.min(p.to, LENGTH) - p.from) * 0.42)
     const x = [0, 1.9, -1.9, 3.2, -3.2].map((off) => middle + off).find((at) => posts.every((q) => Math.abs(q.x - at) > 1.6)) ?? middle
-    posts.push({ x, km: String(kmStone(x)) })
+    posts.push({ x, km: String(kmLeft(x)), road: ROADS[p.id] ?? 'QL1' })
   }
   return posts
 }

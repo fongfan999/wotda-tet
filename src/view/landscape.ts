@@ -22,7 +22,7 @@ export interface Stretch { id: string; from: number; to: number; end?: number }
 const origin = (s: Stretch): number => Math.max(0, s.from)
 const metres = (s: Stretch): number => (s.end ?? Math.min(s.to, LENGTH)) - origin(s)
 interface Prop { land: string; cut?: string; paint?: (l: Live) => void; at: number; depth: number; look: Look; lamps: readonly Lamp[]; wide: number }
-interface Ground { y(x: number): number; points: readonly (readonly [number, number])[]; hazards?: readonly { kind: string; x: number }[] }
+interface Ground { bed(x: number): number; points: readonly (readonly [number, number])[]; hazards?: readonly { kind: string; x: number }[] }
 /** Tarmac where a place does not say otherwise. */
 const TAR = { tar: '#a59c8a', edge: '#7d7465', line: '#efe6cf' }
 
@@ -837,7 +837,7 @@ export class Landscape {
     const line = (from: number, to: number, deep: number): void => {
       for (let i = at(from); i <= at(to); i++) g.lineTo(cam.fx + (points[i]![0] - cam.x) * cam.scale, cam.fy - (points[i]![1] - cam.y) * cam.scale + deep * k)
     }
-    const Y = (x: number): number => cam.fy - (road.y(clamp(x, start, points.at(-1)![0])) - cam.y) * cam.scale
+    const Y = (x: number): number => cam.fy - (road.bed(clamp(x, start, points.at(-1)![0])) - cam.y) * cam.scale
     for (const s of this.stretches) {
       if (s.to < left - 3 || s.from > right + 3) continue
       const land = this.prints.lands[s.id] ?? this.mist

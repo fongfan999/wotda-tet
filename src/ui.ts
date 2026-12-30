@@ -3,9 +3,12 @@ import { between, css, type Air, type Rgb } from './light.ts'
 import type { Paper } from './papers.ts'
 import { GIFTS, type GiftId } from './sim/gifts.ts'
 import { LENGTH, PLACES, type PlaceId } from './sim/road.ts'
+import { HOME } from './sim/route.ts'
+import { EXTRA } from './sim/trip.ts'
 import type { Hand, Line, Message } from './story.ts'
 import { WORDS, daysToTet, tetDay, tied, type Lang, type Words } from './text.ts'
 import type { Box } from './view/weather.ts'
+import { CAN_SAVE, IPHONE, make, ours, press, putOnClipboard, svg } from './page.ts'
 
 export type Scene = 'room' | 'pack' | 'ride' | 'home' | 'card'
 /** A small print for the page: whose company it belongs to, its name, and how wide it is to be, in page pixels. */
@@ -22,33 +25,26 @@ const HER: Paper = ['faces', 'faceHer', 100]
 export const ON_THE_WAY: readonly Paper[] = [POSTMARK, CARD, ...[26, 27, 28, 29, 30].map(sheetOf), HER]
 
 export interface Handlers {
+  /** How many Tếts are left, once more. And another hometown. */
+  count: () => void
+  other: () => void
   /** "I'm coming home." The finger that said so may still be down. */
   answer(): void
   /** Set off. */
   go(hand?: PointerEvent): void
-  turn(): void
+  /** One more onto the bike. */
+  add(): void
   /** The same gifts and road once more, or a new year. */
   again(): void
   next(): void
   language(): void
   sound(): void
-  beep(): void
+  /** The one button under the thumb: over it, or out of the way with it. */
+  act(): void
   /** "Not yet!" */
   eaten(): void
   /** The colours of the picture along the top and the foot of the page. */
   rim(): readonly [top: Rgb, foot: Rgb]
-}
-
-const make = <K extends keyof HTMLElementTagNameMap>(tag: K, id = '', cls = ''): HTMLElementTagNameMap[K] => {
-  const e = document.createElement(tag)
-  if (id) e.id = id
-  if (cls) e.className = cls
-  return e
-}
-const svg = (markup: string): SVGSVGElement => {
-  const box = make('div')
-  box.innerHTML = markup
-  return box.firstElementChild as SVGSVGElement
 }
 
 /** Whether anybody would see the difference between two colours. */
@@ -61,67 +57,13 @@ const across = (words: Node): number => {
   return range.getBoundingClientRect().width
 }
 
-const press = (cls: string, onClick: () => void, id = ''): HTMLButtonElement => {
-  const b = make('button', id, cls)
-  b.type = 'button'
-  let clicked = false
-  let done = -Infinity
-  b.addEventListener('click', (e) => {
-    // This is what the finger below has already done.
-    if (e.isTrusted && performance.now() - done < 700) return
-    clicked = true
-    // After a click by hand the keyboard belongs to the game again, or Space would press this button once more.
-    if (e.detail) b.blur()
-    onClick()
-  })
-  // Phones make no click out of a slow press, nor out of a second finger: one thumb holds the gift, the other turns it.
-  b.addEventListener('pointerdown', () => {
-    clicked = false
-    done = -Infinity
-  })
-  b.addEventListener('pointerup', (e) => {
-    if (e.pointerType === 'mouse') return
-    const { left, right, top, bottom } = b.getBoundingClientRect()
-    if (e.clientX < left - 12 || e.clientX > right + 12 || e.clientY < top - 12 || e.clientY > bottom + 12) return
-    setTimeout(() => {
-      if (clicked || b.disabled || !b.isConnected) return
-      done = performance.now()
-      b.click()
-    }, 90)
-  })
-  return b
-}
-
-/** Browsers inside other apps, and pages inside other pages, drop a download without a word. */
-const CAN_SAVE = window.top === window.self && !/FBA[NV]|Instagram|Zalo|TikTok|musical_ly|Bytedance|Line\/|; wv\)/i.test(navigator.userAgent)
-
-/** An iPad says it is a Mac, but no Mac can be touched. */
-const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
-
-/** The same browsers may refuse the modern clipboard, so there is the old way to fall back on. */
-async function putOnClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    const box = make('textarea')
-    box.value = text
-    box.style.cssText = 'position: fixed; top: 0; opacity: 0; user-select: text; -webkit-user-select: text'
-    document.body.append(box)
-    box.select()
-    const done = document.execCommand('copy')
-    box.remove()
-    return done
-  }
-}
 
 /** Seconds from one voice on the radio to the next. */
 export const BREATH = 0.8
 
-/** Not inside someone else's page. */
-const ours = (): boolean => window.top === window.self
 
 const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h3.6l5.4 4.3V5.2L7.1 9.5z" fill="currentColor"/><path class="on" d="M15.6 9.2c1.5 1.5 1.5 4.1 0 5.6M18 6.6c3 3 3 7.8 0 10.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.6l5 4.8M21 9.6l-5 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
+const PURSE = '<svg viewBox="0 0 20 28" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="25" rx="2" fill="#c8402a" stroke="#221a13" stroke-width="2"/><path d="M2 7l8 5 8-5" fill="none" stroke="#ecb13a" stroke-width="1.8"/><circle cx="10" cy="18.5" r="3.4" fill="#ecb13a"/></svg>'
 const HOUSE = '<svg class="house" viewBox="0 0 26 24" aria-hidden="true"><path d="M2 11.5 13 2l11 9.5V22H2z" fill="#c8402a" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>'
 const FACES: Record<Hand, string> = { mum: 'faceMum', dad: 'faceDad', gran: 'faceGran', ti: 'faceTi', radio: 'facePolice' }
 
@@ -141,17 +83,24 @@ export class Ui {
   private readonly soundButton: HTMLButtonElement
   private readonly langButton: HTMLButtonElement
   private readonly aboutButton: HTMLButtonElement
+  /** For whoever has touched the wrong stone. */
+  private readonly elsewhere: HTMLButtonElement
   private readonly aboutBox = make('dialog', 'aboutBox')
   private readonly answerButton: HTMLButtonElement
   private readonly load = make('div', 'load')
-  private readonly turnButton: HTMLButtonElement
+  private readonly addButton: HTMLButtonElement
   private readonly goButton: HTMLButtonElement
   private readonly moreText = make('p', 'more')
   private readonly hint = make('p', 'hint')
   private readonly road = make('div', 'road')
   private readonly count = make('span')
   private readonly rest = make('span')
-  private readonly due = make('span', '', 'due')
+  /** What is left of the year, and the red envelopes. */
+  private readonly clock = make('div', 'clock')
+  private readonly digits = make('strong')
+  private readonly unit = make('small')
+  private readonly purseBox = make('span', '', 'purse')
+  private readonly purseCount = make('b')
   private readonly captionBox = make('div', 'caption')
   private readonly noteBox = make('div', 'note')
   private readonly bubble = make('p', 'bubble')
@@ -165,7 +114,8 @@ export class Ui {
   private readonly leafBox = make('div', 'leaf')
   private flicked = 0
   private readonly frame = make('div', 'frame')
-  private readonly horn: HTMLButtonElement
+  private readonly act: HTMLButtonElement
+  private acts: 'hop' | 'beep' | 'her' | undefined
   private readonly notYet: HTMLButtonElement
   private readonly card = make('section', 'card')
   /** When the finished card was handed over, when a finger last came down, and which of its buttons answer by now: none, those that send it, all. */
@@ -179,7 +129,7 @@ export class Ui {
   private readonly marks = make('p', '', 'marks')
   private readonly foot = make('p', '', 'foot')
   private scene: Scene = 'room'
-  private hintKey: 'drop' | 'twist' | 'basket' | 'ease' | 'stop' | 'lost' | 'onward' | undefined
+  private hintKey: 'drop' | 'place' | 'ease' | 'stop' | 'lost' | 'onward' | undefined
   private said: Message | undefined
   private dared: number | undefined
   private left = 0
@@ -212,14 +162,15 @@ export class Ui {
     this.langButton = press('', () => on.language())
     this.soundButton = press('icon', () => on.sound(), 'sound')
     this.soundButton.append(svg(SPEAKER))
-    tools.append(this.aboutButton, this.langButton, this.soundButton)
+    this.elsewhere = press('', () => on.other(), 'elsewhere')
+    tools.append(this.elsewhere, this.aboutButton, this.langButton, this.soundButton)
 
     this.answerButton = press('seal', () => on.answer(), 'answer')
-    this.turnButton = press('seal plain', () => on.turn(), 'turn')
+    this.addButton = press('seal plain', () => on.add(), 'add')
     this.goButton = press('seal', () => on.go(), 'go')
     // Off at the first touch. Whoever keeps their finger there is riding already.
     this.goButton.addEventListener('pointerdown', (e) => e.button || on.go(e))
-    this.load.append(this.turnButton, this.moreText, this.goButton)
+    this.load.append(this.addButton, this.moreText, this.goButton)
     this.hint.className = 'gone'
     this.hint.setAttribute('aria-live', 'polite')
 
@@ -231,13 +182,28 @@ export class Ui {
       return t
     })
     track.append(done, ...ticks, svg(HOUSE), you)
-    const figures = make('p')
-    figures.append(this.count, this.rest, this.due)
+    this.clock.append(this.digits, this.unit)
+    this.purseBox.append(svg(PURSE), this.purseCount)
+    this.purseBox.hidden = true
+    const [figures, line, more] = [make('div', '', 'figures'), make('p'), make('p')]
+    line.append(this.count, this.purseBox)
+    more.append(this.rest)
+    const both = make('div')
+    both.append(line, more)
+    figures.append(this.clock, both)
     this.road.append(track, figures)
     // For browsers that translate a page: not the title, which has its shadow printed under it, nor figures that never stand still.
     this.road.translate = this.title.querySelector('h1')!.translate = false
 
-    this.horn = press('', () => on.beep(), 'horn')
+    this.act = make('button', 'act')
+    this.act.type = 'button'
+    // A hop is a matter of a tenth of a second, so it does not wait for the finger to leave.
+    this.act.addEventListener('pointerdown', (e) => {
+      if (e.button) return
+      e.preventDefault()
+      on.act()
+    })
+    this.act.addEventListener('click', (e) => e.detail || on.act())
     this.notYet = press('seal', () => on.eaten(), 'notYet')
     this.ringBox.append(this.ringWord, svg('<svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="50"/><circle class="full" cx="56" cy="56" r="50" pathLength="1"/></svg>'))
     for (const box of [this.bubble, this.noteBox, this.captionBox, this.told]) box.setAttribute('role', 'status')
@@ -260,10 +226,10 @@ export class Ui {
         e.preventDefault()
         e.stopPropagation()
       }, true)
-    this.page.append(this.road, this.captionBox, this.frame, this.leafBox, this.noteBox, this.hint, this.answerButton, this.load, this.horn, this.ringBox, this.bubble, this.notYet, this.card, tools, this.told, this.aboutBox)
+    this.page.append(this.road, this.captionBox, this.frame, this.leafBox, this.noteBox, this.hint, this.answerButton, this.load, this.act, this.ringBox, this.bubble, this.notYet, this.card, tools, this.told, this.aboutBox)
     this.aboutBox.addEventListener('click', (e) => e.target === this.aboutBox && this.aboutBox.close())
     this.aboutBox.addEventListener('close', () => (this.taped = ''))
-    for (const box of [this.bubble, this.noteBox, this.captionBox, this.leafBox, this.frame, this.ringBox, this.answerButton, this.horn, this.notYet, this.card, this.load, this.road]) box.hidden = true
+    for (const box of [this.bubble, this.noteBox, this.captionBox, this.leafBox, this.frame, this.ringBox, this.answerButton, this.act, this.notYet, this.card, this.load, this.road]) box.hidden = true
     this.speak(lang)
   }
 
@@ -292,15 +258,21 @@ export class Ui {
       return [sentence, ' ']
     }))
     this.challenge()
-    this.turnButton.textContent = t.turn
-    this.goButton.textContent = t.ride
+    this.addButton.textContent = t.add
+    const far = make('small')
+    const km = make('span')
+    km.textContent = ` · ${HOME.km.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB')} km`
+    far.append(HOME.name, km)
+    this.goButton.replaceChildren(t.ride, far)
+    this.elsewhere.textContent = t.other
     this.langButton.textContent = t.language
     this.langButton.lang = lang === 'en' ? 'vi' : 'en'
     this.aboutButton.textContent = t.about
-    const [beep, key] = [make('b'), make('small')]
-    key.textContent = 'H'
-    beep.append(t.beep, ...(this.touch ? [] : [key]))
-    this.horn.replaceChildren(beep)
+    this.unit.textContent = t.until
+    this.counting = NaN
+    const { acts } = this
+    this.acts = undefined
+    this.action(acts)
     const stage = document.querySelector('#stage')!
     stage.setAttribute('role', 'img')
     stage.setAttribute('aria-label', t.told.stage)
@@ -382,17 +354,15 @@ export class Ui {
     return this.dared !== undefined
   }
 
-  /** What your friend has to say for themselves: a line under the title while you are in your room, a slip of paper once there is something to pack. */
+  /** What your friend has to say for themselves, on a slip of paper. It is why you are here. */
   private challenge(): void {
     const note = this.title.querySelector('.note')!
-    const inside = this.scene === 'room'
-    note.textContent = this.dared === undefined ? '' : this.words.dared(this.dared, !inside)
-    this.title.classList.toggle('dared', this.dared !== undefined)
-    note.classList.toggle('slip', this.dared !== undefined && !inside)
+    note.textContent = this.dared === undefined ? '' : this.words.dared(this.dared)
+    note.classList.toggle('slip', this.isDared)
   }
 
   /** `titled`: with the name of the game on it, or with the friend's slip only. */
-  phase(scene: Scene, titled: boolean | 'slip' = scene === 'room'): void {
+  phase(scene: Scene, titled: boolean | 'slip' = false): void {
     if (scene === 'card' && this.scene !== scene) {
       this.handed = performance.now()
       this.rested = 0
@@ -412,8 +382,10 @@ export class Ui {
     this.load.hidden = scene !== 'pack'
     this.road.hidden = scene !== 'ride'
     this.aboutButton.hidden = this.langButton.hidden = scene === 'ride' || scene === 'home'
+    this.elsewhere.hidden = scene !== 'pack'
     this.card.hidden = scene !== 'card'
-    this.horn.hidden = this.notYet.hidden = true
+    this.action(undefined)
+    this.notYet.hidden = true
     if (scene !== 'card') this.show()
     this.say(undefined)
     this.ring(undefined)
@@ -423,9 +395,9 @@ export class Ui {
     this.postcard(undefined)
   }
 
-  /** The name of the game goes as soon as you have begun. */
-  titled(on: boolean): void {
-    this.title.classList.toggle('gone', !on)
+  /** The name of the game goes as soon as you have begun. How many your friend got home stays until you ride. */
+  begun(): void {
+    this.title.classList.add(this.isDared ? 'bare' : 'gone')
   }
 
   get isTitled(): boolean {
@@ -499,8 +471,7 @@ export class Ui {
     this.tied = tied
     this.moreText.textContent = left ? this.words.more(left) : ''
     this.moreText.classList.toggle('none', !left)
-    this.turnButton.disabled = !left
-    this.goButton.classList.toggle('plain', tied < 5 && left > 0)
+    this.addButton.hidden = !left
     if (tied || !left) this.mayGo(true)
   }
 
@@ -530,8 +501,45 @@ export class Ui {
 
   // On the road ---------------------------------------------------------------------------------
 
+  /** So many seconds of the year are left. */
+  countdown(left: number): void {
+    const now = Math.max(0, Math.ceil(left))
+    if (now === this.counting) return
+    this.counting = now
+    const { digits, unit, clock } = this
+    digits.textContent = `${Math.floor(now / 60)}:${String(now % 60).padStart(2, '0')}`
+    clock.classList.toggle('soon', now <= 30 && now > 0)
+    clock.classList.toggle('over', !now)
+    unit.textContent = now ? this.words.until : this.words.over
+    if (now > 30 || !now) return
+    digits.className = ''
+    void digits.offsetWidth
+    digits.className = 'beats'
+  }
+  private counting = NaN
+
+  /** So many envelopes, and whether a whole arc of them has just come in. */
+  purse(count: number, whole = false): void {
+    this.purseBox.hidden = !count
+    this.purseCount.textContent = String(count)
+    this.purseBox.classList.remove('pops')
+    void this.purseBox.offsetWidth
+    if (count) this.purseBox.classList.add('pops')
+    if (!whole || !this.counting) return
+    const more = make('em')
+    more.textContent = `+${EXTRA}s`
+    more.addEventListener('animationend', () => more.remove())
+    this.clock.append(more)
+  }
+
+  /** Where they are kept, on the page. */
+  get purseSpot(): { x: number; y: number } {
+    const box = (this.purseBox.hidden ? this.count : this.purseBox).getBoundingClientRect()
+    return { x: this.purseBox.hidden ? box.right + 16 : box.left + 9, y: box.top + box.height / 2 }
+  }
+
   /** `of`: so many have left Saigon. */
-  figures(x: number, gifts: number, of: number, km: number, due: string, late = false): void {
+  figures(x: number, gifts: number, of: number, km: number): void {
     const at = Math.min(1, Math.max(0, x / LENGTH))
     if (Math.abs(at - this.lastAt) > 0.0012) {
       this.lastAt = at
@@ -543,14 +551,12 @@ export class Ui {
     this.counted = now
     this.gifts = gifts
     // Whoever rides against a friend wants to know how many it takes. The kilometres are on the stones. And the last few hundred metres are not worth counting.
-    const rest = this.dared !== undefined ? ` · ${this.words.friend(this.dared)} · ` : km >= 1 ? ` · ${this.words.km(km)} · ` : ' · '
+    const rest = this.dared !== undefined ? this.words.friend(this.dared) : km >= 1 ? this.words.km(km) : ''
     const count = this.words.gifts(gifts, of)
-    if (count + rest + due === this.lastFigures) return
-    this.lastFigures = count + rest + due
+    if (count + rest === this.lastFigures) return
+    this.lastFigures = count + rest
     this.count.textContent = count
     this.rest.textContent = rest
-    this.due.textContent = this.words.due(due)
-    this.due.classList.toggle('late', late)
   }
 
   /** One gift less. */
@@ -611,6 +617,10 @@ export class Ui {
     // On the street the title is in the same corner.
     const { offsetTop, offsetHeight } = this.title
     this.noteBox.style.top = this.scene === 'pack' && this.isTitled ? `${offsetTop + offsetHeight + 12}px` : ''
+    // A long one on a low page moves up until all of it can be read.
+    if (this.scene !== 'ride' && this.scene !== 'home') return
+    const over = this.noteBox.offsetTop + this.noteBox.offsetHeight + 8 - innerHeight
+    if (over > 0) this.noteBox.style.top = `${this.noteBox.offsetTop - over}px`
   }
 
   /** How far down the page a message reaches, or what a friend has to say, so that the picture can keep clear of it. */
@@ -707,13 +717,13 @@ export class Ui {
   }
 
   /** The only thing there is to learn. `at` is where the finger is. */
-  ring(what: 'hold' | 'release' | undefined, at?: { x: number; y: number }): void {
+  ring(what: 'hold' | 'release' | 'hop' | undefined, at?: { x: number; y: number }): void {
     this.ringBox.hidden = !what
     if (!what) {
       this.captionBox.classList.remove('back')
       return
     }
-    const words = what === 'release' ? this.words.release : this.words.hold[this.touch ? 'touch' : 'mouse']
+    const words = what === 'release' ? this.words.release : this.words[what === 'hop' ? 'jump' : 'hold'][this.touch ? 'touch' : 'mouse']
     this.ringBox.className = what
     if (this.ringWord.textContent !== words) {
       this.ringWord.textContent = words
@@ -735,7 +745,7 @@ export class Ui {
   }
 
   /** For those who listen: what hangs on the string now, and what has become of the last one. */
-  tell(what: 'next' | 'tied' | 'fell' | 'hold' | 'release', next?: GiftId, id?: GiftId): void {
+  tell(what: 'next' | 'tied' | 'fell' | 'hold' | 'release' | 'hop', next?: GiftId, id?: GiftId): void {
     this.toldLast = [what, next, id]
     const { told, names, kilos } = this.words
     const news = what === 'fell' ? told.fell(names[id!]) : what === 'next' ? '' : told[what]
@@ -834,13 +844,31 @@ export class Ui {
     this.frame.append(afresh)
   }
 
-  /** Somebody asked you to beep. By now it has been a while, so there she is again. */
-  hornAt(on: boolean): void {
-    if (on !== this.horn.hidden) return
-    this.horn.hidden = !on
-    const her = on && this.art(HER)
-    // On the next trip she is still there, from the last one.
-    if (her) this.horn.replaceChildren(her, this.horn.querySelector('b')!)
+  /** What the button does just now: a hop, or the horn. Somebody asked you to beep, and by then it has been a while, so there she is again. */
+  action(what: typeof this.acts): void {
+    if (what === this.acts) return
+    this.acts = what
+    this.act.hidden = !what
+    if (!what) return
+    const [word, key] = [make('b'), make('small')]
+    word.textContent = what === 'hop' ? this.words.hop : this.words.beep
+    key.textContent = what === 'hop' ? '↑' : 'H'
+    const her = what === 'her' && this.art(HER)
+    this.act.className = what
+    this.act.replaceChildren(...(her ? [her] : []), word, ...(this.touch ? [] : [key]))
+  }
+
+  /** The middle of that button, for the ring round it. */
+  get thumb(): { x: number; y: number } {
+    const { left, top, width, height } = this.act.getBoundingClientRect()
+    return { x: left + width / 2, y: top + height / 2 }
+  }
+
+  /** It gives way under the thumb, also when it was a key. */
+  pressed(): void {
+    this.act.classList.remove('down')
+    void this.act.offsetWidth
+    this.act.classList.add('down')
   }
 
   // Home ----------------------------------------------------------------------------------------
@@ -866,7 +894,7 @@ export class Ui {
   }
 
   /** The finished card, and what to do with it. `home` is how many gifts got there. */
-  finish(card: { image: HTMLImageElement; file: File } | undefined, link: string, text: string, { home, best, seen }: { home: number; best: number; seen: readonly PlaceId[] }): void {
+  finish(card: { image: HTMLImageElement; file: File } | undefined, link: string, text: string, { home, best, seen, guest }: { home: number; best: number; seen: readonly PlaceId[]; guest: boolean }): void {
     const t = this.words
     if (card) this.show(card.image, text)
     // The link goes without the picture: a chat app given both may keep only the picture, and then nobody can play.
@@ -896,7 +924,7 @@ export class Ui {
     })
     copy.textContent = t.copy
     const next = press('seal plain', this.on.next)
-    next.textContent = t.next
+    next.textContent = guest ? t.mine : t.next
     next.dataset['away'] = ''
     // Phones have a sheet for sending things to friends. At a desk, a link to paste is handier.
     const send = this.touch && navigator.canShare?.(invitation) ? share : link ? copy : undefined
@@ -909,7 +937,10 @@ export class Ui {
     // On a phone your mother is one touch away. It opens a message with these words in it: whether to send it, and to whom, is up to you.
     const mum = this.touch && ours() && this.toMum(t)
     this.choices.replaceChildren(...[beaten && again, send, mum, next, !this.touch && card && CAN_SAVE && save].filter((b) => !!b))
-    this.quiet.replaceChildren(...[this.touch && card && CAN_SAVE && save, !beaten && again].filter((b) => !!b))
+    const [count, other] = [press('link', this.on.count), press('link', this.on.other)]
+    count.textContent = t.count.link
+    other.textContent = t.other
+    this.quiet.replaceChildren(...[this.touch && card && CAN_SAVE && save, !beaten && again, count, !guest && other].filter((b) => !!b))
     this.marks.replaceChildren(...PLACES.map(({ id }) => {
       const mark = make('i', '', seen.includes(id) ? 'seen' : '')
       mark.title = t.places[id]

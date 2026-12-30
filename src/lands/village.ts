@@ -1,6 +1,7 @@
 import { hooded } from '../art/hooded.ts'
 import { C, blend, curve, oval, rect, unmix, type Path, type Print, type Pt } from '../art/ink.ts'
 import { rng } from '../sim/rng.ts'
+import { HOME } from '../sim/route.ts'
 import type { Cut, Field, Lamp, Land, Live, Look } from './land.ts'
 
 /** Home, on the last night of the year: a flat black country in rain too fine to fall, and one window after another lighting up in it. */
@@ -12,6 +13,9 @@ const seen = (c: string): string => unmix(c, TINT)
 const DEEP = seen('#0f1a28')
 const HOR = seen('#36495c')
 const WARM = '#ffcf70'
+
+/** What blooms at Tết where you are from: peach, or from Huế on down the yellow mai. Two shades of it, its heart, its wood, and petals on the floor. */
+export const [BLOOM, BLOOM2, HEART, BRANCH, FALLEN] = HOME.bloom === 'mai' ? ['#f4c22e', '#ffdc5c', '#b8542a', '#6a4a34', '#ffe08a'] : ['#f07a92', '#ffb4c0', '#ffe08a', '#5c3a2a', '#f6b3bd']
 
 /** Many small shapes from one block: the knife goes from each to the next and back along the same hair. */
 export const many = (shapes: readonly Path[]): Pt[] => [...shapes.flatMap((s) => [...s, s[0]!]), ...shapes.map((s) => s[0]!).reverse()]
@@ -1026,15 +1030,15 @@ function inside(p: Print, day: boolean): void {
   p.shape('#5f9a4c', curve([[-58, -163], [-55, -152], [-41, -148], [-27, -152], [-24, -163], [-29, -156], [-34, -154], [-38, -153], [-44, -153],
     [-48, -154], [-53, -156]], true, 4), 1.7).lines([[[-50, -158], [-47, -150]], [[-41, -156], [-41, -149]], [[-32, -158], [-35, -150]]], 1.1)
   p.shape('#b8c85a', oval(-41, -161, 9.4, 9), 1.7).dot(-52, -160, 2.7, '#f08a2a').dot(-30, -160, 2.7, '#f08a2a').dot(-34, -168, 2.5, '#f08a2a').dot(-48.6, -167.4, 2.4, '#e0482f')
-  // The peach branch in the good vase.
+  // A branch in the good vase.
   p.shape('#f4f0e4', curve([[38, -146], [35, -156], [41, -166], [40, -172], [50, -172], [49, -166], [55, -156], [52, -146]], true, 4), 1.7)
     .line(curve([[37, -157], [45, -154], [53, -157]]), 1.3, '#4a78a8')
-  p.lines([curve([[45, -171], [43, -186], [52, -200], [70, -206]]), curve([[44, -184], [58, -190], [74, -186]]), curve([[48, -196], [46, -208], [54, -216]])], 2, '#5c3a2a')
+  p.lines([curve([[45, -171], [43, -186], [52, -200], [70, -206]]), curve([[44, -184], [58, -190], [74, -186]]), curve([[48, -196], [46, -208], [54, -216]])], 2, BRANCH)
   const open = [[70, -207, 4], [60, -204, 3.6], [52, -200, 4], [74, -187, 3.8], [63, -190, 4], [54, -188, 3.2], [46, -207, 3.6], [54, -217, 3.8],
     [44, -194, 3], [66, -199, 2.6]] as const
   // It was in flower for five days. Three have stayed on, the others lie round the vase and on the floor.
-  for (const [x, y, s] of day ? open.slice(2, 5) : open) p.shape('#f07a92', oval(x, y, s), 1.1).dot(x, y, s * 0.3, '#ffe08a')
-  if (day) p.fill('#f6b3bd', many(Array.from({ length: 26 }, (_, i) => {
+  for (const [x, y, s] of day ? open.slice(2, 5) : open) p.shape(BLOOM, oval(x, y, s), 1.1).dot(x, y, s * 0.3, HEART)
+  if (day) p.fill(FALLEN, many(Array.from({ length: 26 }, (_, i) => {
     const down = i % 3 > 0
     return oval(down ? 8 + speck(i) * 84 : 30 + speck(i) * 34, down ? FLOOR - 3 - speck(i + 9) * 17 : -147.4, 2.5, 1.3)
   })), 0)
@@ -1599,23 +1603,23 @@ const seller: Cut = {
   lamps: [{ x: -28, y: -130, r: 150, strength: 0.95, colour: '#ffd896' }],
   draw(p) {
     p.fill('#33261f', oval(0, 1, 112, 6), 0)
-    // Two peach branches in buckets, a kumquat that lost its fruit on one side.
+    // Two branches in buckets, a kumquat that lost its fruit on one side.
     const branch = (x: number, h: number, seed: number): void => {
       const r = rng(seed)
       p.shape('#5b93b8', [[x - 13, -24], [x + 13, -24], [x + 10, 0], [x - 10, 0]], 2)
       const arms = [-0.62, -0.28, 0.06, 0.4, 0.74].map((a, i): Pt[] => curve([[x, -22], [x + Math.sin(a) * h * 0.36, -22 - h * (0.42 - Math.abs(a) * 0.1)],
         [x + Math.sin(a) * h * 0.86 + (r() - 0.5) * 10, -22 - h * (0.96 - Math.abs(a) * 0.34 - i * 0.02)]], false, 6))
-      p.lines(arms, 2.8, '#5c3a2a')
+      p.lines(arms, 2.8, BRANCH)
       for (const arm of arms) for (const [u, v] of arm.slice(4)) for (let i = 0; i < 2; i++) {
         const [cx, cy] = [u + (r() - 0.5) * 17, v + (r() - 0.5) * 13]
-        p.shape(r() < 0.7 ? '#f07a92' : '#ffb4c0', oval(cx, cy, 2.8 + r() * 1.6), 1)
+        p.shape(r() < 0.7 ? BLOOM : BLOOM2, oval(cx, cy, 2.8 + r() * 1.6), 1)
       }
     }
     branch(-88, 116, 3)
     branch(98, 100, 12)
     p.line([[-52, -2], [-50, -150]], 4).line([[-52, -2], [-50, -150]], 1.8, '#c9a35c').line(curve([[-50, -148], [-34, -152], [-28, -140]]), 1.7)
       .fill('#fffbe0', oval(-28, -132, 5, 6.6), 0).line(oval(-28, -132, 5.4, 7), 1.4, C.black, true)
-    p.at(56, -34, () => p.shape('#d9b982', rect(-34, -26, 68, 50, 1), 2).text('ĐÀO QUẤT', 0, -13, 13, C.black).text('XẢ HÀNG', 0, 3, 15, C.brick)
+    p.at(56, -34, () => p.shape('#d9b982', rect(-34, -26, 68, 50, 1), 2).text(HOME.bloom === 'mai' ? (HOME.tongue === 'nam' ? 'MAI TẮC' : 'MAI QUẤT') : 'ĐÀO QUẤT', 0, -13, 13, C.black).text('XẢ HÀNG', 0, 3, 15, C.brick)
       .line([[-26, 14], [26, 13]], 1.6), -0.05)
     // He sleeps sitting up, in a rain cape the colour of a pond. Under the cape, the best branch of all: that one is not for sale.
     p.shape('#4f7fa0', curve([[-48, 0], [-46, -40], [-34, -70], [-18, -76], [-2, -68], [12, -36], [16, 0]], true, 5), 2.4)
@@ -1623,8 +1627,8 @@ const seller: Cut = {
     face(p, -16, -85, -0.3, 'flat', 0.98, true)
     p.shape('#e8cf8e', curve([[-44, -86], [-16, -112], [12, -88], [-2, -91], [-16, -92.4], [-30, -91]], true, 5), 2.1)
       .lines([[[-16, -110], [-32, -90]], [[-16, -110], [0, -91]]], 1.1)
-    p.line(curve([[-34, -58], [-46, -78], [-44, -96]]), 1.9, '#5c3a2a').line(curve([[-41, -70], [-52, -80], [-56, -92]]), 1.5, '#5c3a2a')
-    for (const [x, y] of [[-44, -98], [-47, -86], [-40, -80], [-56, -93], [-52, -82], [-38, -92]] as const) p.shape('#ff9ab0', oval(x, y, 3.3), 1).dot(x, y, 1, '#ffe08a')
+    p.line(curve([[-34, -58], [-46, -78], [-44, -96]]), 1.9, BRANCH).line(curve([[-41, -70], [-52, -80], [-56, -92]]), 1.5, BRANCH)
+    for (const [x, y] of [[-44, -98], [-47, -86], [-40, -80], [-56, -93], [-52, -82], [-38, -92]] as const) p.shape(HOME.bloom === 'mai' ? BLOOM2 : '#ff9ab0', oval(x, y, 3.3), 1).dot(x, y, 1, HEART)
   },
 }
 
@@ -1983,7 +1987,8 @@ export const land: Land = {
     tint: TINT,
     coat: '#d4d8ee',
     dark: 1,
-    rain: 0.4,
+    // Around Hà Nội it drizzles at Tết. In Cần Thơ it has not rained since November.
+    rain: HOME.tongue === 'nam' ? 0 : 0.4,
   },
   cuts: {
     far1: horizon(1700, 62, 3, seen('#33475a'), 0.62, 0.5), far2: horizon(1700, 104, 11, seen('#1f3144'), 1, 0.52), lights,

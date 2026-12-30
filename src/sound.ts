@@ -3,10 +3,11 @@ import { rng } from './sim/rng.ts'
 import type { TripEvent } from './sim/trip.ts'
 import { Airs, gather } from './sound/airs.ts'
 import { Music, tuneUp, type Scene } from './sound/music.ts'
+import { Voices, lasts, type Voice } from './sound/voices.ts'
 
 const LOUD = 1.15
 
-/** Everything you hear is made here, on the spot. No recordings. */
+/** Everything you hear is made here, on the spot. The only recordings are the voices of the family. */
 export class Sound {
   private ctx: AudioContext | undefined
   private out!: GainNode
@@ -15,6 +16,7 @@ export class Sound {
   /** What the air is full of, and the tune. */
   private airs: Airs | undefined
   private music: Music | undefined
+  private voices: Voices | undefined
   private seed = 1
   private calm = 0
   private lastThud = 0
@@ -43,6 +45,7 @@ export class Sound {
       this.airs = new Airs(ctx, this.out, this.noise)
       this.music = new Music(ctx, this.out, this.noise)
       this.music.compose(this.seed)
+      this.voices = new Voices(ctx, this.out)
       this.ctx = ctx
     } catch {
       // No sound to be had here. The game goes on without it.
@@ -113,6 +116,29 @@ export class Sound {
   /** One string of the đàn tranh, up from the low D. */
   pluck(n: number, wait = 0, peak = 0.2): void {
     if (this.awake) this.music?.pluck(n, wait, peak)
+  }
+
+  /**
+   * Somebody of the family says something, or it comes out of the phone. Returns how many seconds that takes, or undefined if nobody has
+   * recorded it.
+   */
+  speak(who: Voice, vi: string, phone = false, wait = 0): number | undefined {
+    return this.muted || !this.awake ? undefined : this.voices?.say(who, vi, phone, wait)
+  }
+
+  /** What will be said soon. */
+  expect(who: Voice, vi: string): void {
+    if (!this.muted) this.voices?.expect(who, vi)
+  }
+
+  /** How long somebody would talk. */
+  lasts(who: Voice, vi: string): number {
+    return this.muted || !this.awake ? 0 : lasts(who, vi)
+  }
+
+  /** The rest of it need not be heard. */
+  quiet(): void {
+    this.voices?.hush()
   }
 
   /** There is one tune. Every trip plays it in a way of its own. */
@@ -386,8 +412,42 @@ export class Sound {
     for (let i = 0; i < 9; i++) this.hiss('highpass', 3800, 3000, 0.03, 0.06 * near, wait + 0.72 + Math.random() * 0.7)
   }
 
+  /** One second less. In the last ten the drum of the New Year comes with it. */
+  second(left: number): void {
+    this.hiss('bandpass', left % 2 ? 2600 : 2100, 1900, 0.03, left <= 10 ? 0.3 : 0.16, 0, 0.001, 3)
+    if (left <= 10) this.drum(0, 0.32 + (10 - left) * 0.03)
+    // One's own heart.
+    else if (left <= 30) for (const wait of [0, 0.2]) this.tone('sine', 66, 44, 0.16, wait ? 0.16 : 0.26, wait, 0.012)
+  }
+
+  private purse = 0
+  /** A red envelope, each one of an arc a string higher than the last. */
+  private envelope(whole: boolean): void {
+    const now = this.ctx?.currentTime ?? 0
+    this.run = now - this.purse < 0.55 ? this.run + 1 : 0
+    this.purse = now
+    this.pluck(5 + (this.run % 8), 0, 0.17)
+    this.tone('triangle', 1900 + this.run * 120, 2500 + this.run * 120, 0.07, 0.05)
+    if (whole) for (const [i, n] of [9, 11, 14].entries()) this.pluck(n, 0.07 + i * 0.055, 0.17)
+  }
+  private run = 0
+
   hear(e: TripEvent): void {
     switch (e.kind) {
+      case 'hop':
+        this.hiss('bandpass', 500, 1700, 0.22, 0.2, 0, 0.03, 1.1)
+        return this.tone('triangle', 190, 420, 0.17, 0.2, 0, 0.012)
+      case 'down': {
+        const k = Math.min(1, e.hard / 6)
+        this.tone('sine', 120, 48, 0.17, 0.16 + 0.34 * k)
+        this.tone('square', 740, 520, 0.05, 0.03 + 0.05 * k, 0.03)
+        return this.hiss('lowpass', 1500, 260, 0.11, 0.1 + 0.24 * k)
+      }
+      case 'envelope': return this.envelope(e.whole)
+      case 'splat':
+        this.hiss('lowpass', 1500, 240, 0.24, 0.6, 0, 0.004)
+        this.hiss('bandpass', 900, 420, 0.4, 0.26, 0.05, 0.02, 1.4)
+        return this.tone('sine', 210, 70, 0.16, 0.34)
       case 'thud': return this.thud(e.force, e.id)
       case 'tied':
         this.rim(0, 0.16)

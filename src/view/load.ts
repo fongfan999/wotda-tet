@@ -4,7 +4,7 @@ import { put, type Sprite, type Sprites } from '../art/sprites.ts'
 import { rains } from '../lands/index.ts'
 import { PUT_DOWN } from '../scene.ts'
 import { GIFTS, type GiftId } from '../sim/gifts.ts'
-import { LENGTH, PLACES } from '../sim/road.ts'
+import { LENGTH, fromOf } from '../sim/road.ts'
 import { BASKET, RACK, type Gift, type Trip } from '../sim/trip.ts'
 import type { Coat } from './coat.ts'
 import { Rolls, TAU, clamp, hash, mix, smooth, type Stage } from './stage.ts'
@@ -17,7 +17,7 @@ export interface Tag { name: string; weight: string }
 /** The goat's mouth, in metres from the middle of its body. */
 const MOUTH = [0.4, 0.17] as const
 /** By here there is nothing left of the road sign. */
-const SWALLOWED = PLACES.find((p) => p.id === 'river')!.from + 2
+const SWALLOWED = fromOf('river') + 2
 /** Seconds a gift is in the air between the bike and its place in the yard, and seconds until it has settled there. */
 export const CARRIED = 0.48
 const SETTLES = 0.24

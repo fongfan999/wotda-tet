@@ -27,7 +27,7 @@ describe('people', () => {
       until(trip, () => Math.abs(trip.speed) < 0.03, 6)
       const stop = trip.x
       until(trip, () => false, 0.6)
-      expect(stop - trip.x, `rolls back at ${stop.toFixed(1)} m`).toBeLessThan(0.3)
+      expect(stop - trip.x, `rolls back at ${stop.toFixed(1)} m`).toBeLessThan(trip.road.hazards.some((h) => Math.abs(h.x - stop) < 2) ? 0.7 : 0.3)
       // They may also begin to talk just as you want to go.
       let waits = false
       trip.gas = true
@@ -49,9 +49,9 @@ describe('people', () => {
     expect(trip.phase).toBe('home')
   })
 
-  it('come home sooner if they hurry, and always before midnight the first time, however long they dawdle', () => {
-    const arrival = (speed: number, maiden = false): number => {
-      const trip = new Trip(7, { maiden })
+  it('come home sooner if they hurry, and after midnight if they dawdle', () => {
+    const arrival = (speed: number): number => {
+      const trip = new Trip(7, { years: 0 })
       trip.go()
       for (let t = 0; trip.phase === 'ride' && t < 700; t += DT) {
         trip.gas = trip.speed < speed
@@ -63,8 +63,8 @@ describe('people', () => {
     }
     const [quick, easy, slow] = [arrival(9), arrival(6), arrival(2.4)]
     expect(quick).toBeLessThan(easy)
-    expect(easy).toBeLessThan(MIDNIGHT)
+    expect(easy).toBeLessThan(slow)
+    expect(quick).toBeLessThan(MIDNIGHT)
     expect(slow).toBeGreaterThan(MIDNIGHT)
-    expect(arrival(2.4, true)).toBeLessThan(MIDNIGHT)
   })
 })

@@ -27,7 +27,7 @@ behind it, in picture centimetres**: 100 of them are about 80 px on either scree
 A phone shows only 5 picture metres of the far country at a time, a computer 15. So: the hero near the middle of the picture (`dx` about 0.9, or `across`
 about 0.17), companions further out at `dx` -6 to 7 which only computers see. Both must look composed, not cropped.
 
-Keep the top left calm (phone: 18 to 300 px across, y 20 to 80; wide: 24 to 540, y 20 to 115): the name of the place stands there in big letters.
+Keep the top left calm (phone: 18 to 300 px across, y 20 to 80; wide: 24 to 540, y 20 to 115): the name of the place stands there in big letters, under the clock.
 
 ## A place: `src/lands/<place>.ts`, exporting `land: Land`
 
@@ -55,7 +55,7 @@ with, `src/art/nature.ts` has hills, trees, palms, cloud and banks, `src/art/peo
 - `Print`: `block(colour, path)` for big flat shapes without line (hills, walls, towers), `fill` for small ones, `shape` = colour + black outline, `line`, `lines`,
   `wash` (gradient), `lens`, `glow`, `text`, `inside(path, () => …)` (clip), `at(x, y, () => …, turn, size)`, `faint`. Everything goes through it; never touch `p.g`.
 
-Then add its number of metres to `PLACES` in `src/sim/road.ts`, its name and lines to `src/text.ts`, and import it in `src/lands/index.ts`.
+Then add its number of metres and what waits there to `src/sim/road.ts`, the place itself to the way of those whose road goes there (`src/sim/homes.ts`), its name and lines to `src/text.ts`, and import it in `src/lands/index.ts`.
 
 ### Lines
 Far (depth below about 0.12): no line at all, 2 flat colours, mixed toward the haze by distance. Middle: a thin line (1.2 to 1.6) in the place's own dark colour,
@@ -97,6 +97,7 @@ At most about 26 cuts and 6 megapixels per place (`sharp: 0.5` quarters big soft
 
 ## Looking at it
 
-`pnpm dev`, then in the console of the browser `game.start(24); game.pack(6); game.ride(430)` puts you anywhere on the road with six gifts on.
+`pnpm dev`, open `?que=ha-noi&trip=24` or a hometown whose road goes there, then in the console of the browser
+`game.pack(6); game.ride(game.fromOf('dragon') + 13)` puts you anywhere on the road with six gifts on.
 Would you hang it on a wall? Do you know the place in half a second, at the size of a stamp, without the words? Is the bike clear? Is anything floating,
 cropped, crooked by accident, too thin, too busy? The first version is never good enough. Most of these took six rounds.

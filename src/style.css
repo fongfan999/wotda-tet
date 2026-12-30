@@ -271,6 +271,162 @@ h1.plate canvas {
   display: inline;
 }
 
+/* Where is home? A field of kilometre stones. -------------------------------------------------------------------------- */
+
+#page:not([data-phase]) > #where,
+#page:not([data-phase]) > #where * {
+  visibility: visible;
+}
+
+#where {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(18px, env(safe-area-inset-top)) var(--edge) 0;
+  background: linear-gradient(#2a2864, #6d4580 34%, #d9766a 72%, #ffb36a);
+  color: var(--shell);
+  pointer-events: auto;
+  touch-action: pan-y;
+  transition: opacity 0.25s;
+}
+
+#where.gone {
+  opacity: 0;
+}
+
+#where strong {
+  color: var(--yellow);
+  font: 900 calc(clamp(20px, 5.4vw, 30px) * var(--letters)) / 1.1 var(--display);
+  text-transform: uppercase;
+  -webkit-text-stroke: 0.16em var(--ink);
+  paint-order: stroke fill;
+}
+
+#where h2 {
+  font: 900 calc(clamp(38px, 10.6vw, 74px) * var(--letters)) / 1.08 var(--display);
+  text-align: center;
+  text-wrap: balance;
+  -webkit-text-stroke: 0.09em var(--ink);
+  paint-order: stroke fill;
+}
+
+#where input {
+  width: min(100%, 440px);
+  min-height: 50px;
+  margin: 12px 0 10px;
+  padding: 6px 18px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  outline-offset: 0;
+  background: var(--shell);
+  color: var(--ink);
+  /* An iPhone zooms into anything smaller than this. */
+  font: 600 18px / 1.2 var(--text);
+  user-select: text;
+  -webkit-user-select: text;
+  appearance: none;
+}
+
+#where input::placeholder {
+  color: #8a7c67;
+}
+
+.field {
+  flex: 1;
+  width: min(100%, 860px);
+  min-height: 0;
+  padding: 4px 2px max(30px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 16px);
+}
+
+.field h3 {
+  margin: 14px 2px 8px;
+  font: 800 calc(18px * var(--letters)) / 1.2 var(--display);
+  -webkit-text-stroke: 0.18em var(--ink);
+  paint-order: stroke fill;
+}
+
+.field p {
+  padding: 24px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.stones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  gap: 10px 9px;
+}
+
+.stone {
+  position: relative;
+  display: grid;
+  grid-template-rows: 23px auto auto;
+  align-content: start;
+  justify-items: center;
+  height: 98px;
+  padding: 0 3px;
+  border: 3px solid var(--ink);
+  border-radius: 48px 48px 3px 3px / 40px 40px 3px 3px;
+  background: linear-gradient(var(--red) 29px, var(--ink) 29px 31.5px, var(--shell) 31.5px);
+  color: var(--ink);
+  touch-action: pan-y;
+  transition: translate 0.12s;
+}
+
+.stone b {
+  grid-row: 2;
+  display: grid;
+  place-content: center;
+  height: 33px;
+  margin-top: 14px;
+  font: 800 calc(17px * var(--letters)) / 1.02 var(--display);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.stone b.long {
+  font-size: calc(14.5px * var(--letters));
+}
+
+.stone span {
+  grid-row: 3;
+  font: 800 calc(16px * var(--letters)) / 1 var(--display);
+  color: #a5341f;
+}
+
+.stone::before {
+  content: 'QL1';
+  grid-row: 1;
+  align-self: end;
+  color: var(--shell);
+  font: 800 calc(13px * var(--letters)) / 1 var(--display);
+}
+
+.stone:hover {
+  translate: 0 -4px;
+}
+
+.stone:active {
+  translate: 0 3px;
+}
+
+.other {
+  display: block;
+  margin: 2px auto 0;
+  padding: 10px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* Seals: carved, inked, pressed. */
 .seal {
   position: relative;
@@ -297,7 +453,7 @@ h1.plate canvas {
 
 /* A finger that just misses a button still means the button, not the picture behind it. */
 .seal::after,
-#horn::after {
+#act::after {
   content: '';
   position: absolute;
   inset: -12px;
@@ -314,7 +470,7 @@ h1.plate canvas {
 }
 
 .seal:active,
-#horn:active {
+#act:active {
   scale: 0.96;
 }
 
@@ -333,7 +489,6 @@ h1.plate canvas {
 #more::before,
 #note div::before,
 .slip::before,
-#horn b::before,
 #bubble::before,
 #aboutBox::before {
   content: '';
@@ -436,13 +591,6 @@ h1.plate canvas {
   max-width: min(calc(420px * var(--big)), 39vw);
 }
 
-/* And what a friend has written needs a line as well. */
-@media (min-aspect-ratio: 1101/1000) and (min-height: 521px) {
-  [data-phase='room'] #title.dared {
-    --plate: min(28vw, 46vh, calc(66vh - 154px));
-  }
-}
-
 [data-phase='room'] #note p {
   font-size: calc(21px * var(--size));
 }
@@ -463,6 +611,28 @@ h1.plate canvas {
 
 #note.right {
   right: var(--edge);
+}
+
+/* While you ride, the big round button has the corner to itself. */
+[data-phase='ride'] #note {
+  --beside: calc(var(--edge) + 112px * var(--big) + 10px);
+  max-width: min(calc(400px * var(--big)), calc(100vw - var(--beside) - var(--edge)));
+}
+
+[data-phase='ride'] #note.left {
+  left: var(--beside);
+}
+
+/* Beside it there is not much left on a narrow phone. The name says whose face it would be. */
+@media (max-width: 389px) {
+  [data-phase='ride'] #note canvas {
+    display: none;
+  }
+
+  [data-phase='ride'] #note p {
+    font-size: calc(16px * var(--size));
+    line-height: 1.26;
+  }
 }
 
 #answer {
@@ -487,7 +657,7 @@ h1.plate canvas {
   align-items: center;
 }
 
-#turn {
+#add {
   min-height: 62px;
   min-width: 90px;
 }
@@ -645,12 +815,111 @@ h1.plate canvas {
 }
 
 /* The year ends at midnight, and Mum is up. */
-#road .due.late {
-  padding: 1px 7px 2px;
-  border-radius: 3px;
-  background: var(--red);
+.figures {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 3px;
+}
+
+.figures > div {
+  min-width: 0;
+}
+
+#clock {
+  position: relative;
+  flex: none;
+  min-width: calc(88px * var(--size));
+  padding: 3px 11px 6px;
+  text-align: center;
   color: var(--shell);
-  -webkit-text-stroke-width: 0;
+  isolation: isolate;
+}
+
+#clock::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ink);
+  border: 3px solid var(--ink);
+  outline: 2px solid var(--shell);
+  outline-offset: -6px;
+  border-radius: 5px;
+  filter: url(#cut);
+}
+
+#clock strong {
+  display: block;
+  font: 900 calc(33px * var(--size)) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+#clock small {
+  display: block;
+  margin-top: 1px;
+  font: 700 calc(11.5px * var(--size)) / 1.1 var(--display);
+  white-space: nowrap;
+}
+
+/* Half a minute, and Mum is at the gate. */
+#clock.soon::before,
+#clock.over::before {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+#clock .beats {
+  animation: beats 0.5s ease-out;
+}
+
+@keyframes beats {
+  from { transform: scale(1.32); color: #ffd873; }
+}
+
+#clock em {
+  position: absolute;
+  left: 6px;
+  top: 100%;
+  margin-top: 6px;
+  color: var(--red);
+  font: 900 calc(24px * var(--size)) / 1 var(--display);
+  -webkit-text-stroke: 5px var(--shell);
+  paint-order: stroke fill;
+  animation: rises 1s ease-out forwards;
+}
+
+@keyframes rises {
+  from { transform: translateY(14px) scale(0.6); }
+  25% { transform: translateY(0) scale(1.15); }
+  70% { opacity: 1; }
+  to { transform: translateY(-20px); opacity: 0; }
+}
+
+.purse {
+  display: inline-block;
+  margin-left: 10px;
+  transform-origin: 9px 50%;
+}
+
+.purse svg {
+  width: 15px;
+  height: 21px;
+  margin-right: 5px;
+  vertical-align: -5px;
+}
+
+.purse b {
+  font: inherit;
+  font-weight: 900;
+}
+
+.purse.pops {
+  animation: pops 0.22s ease-out;
+}
+
+@keyframes pops {
+  40% { transform: scale(1.35); }
 }
 
 #road .shake {
@@ -666,7 +935,7 @@ h1.plate canvas {
 #caption {
   position: absolute;
   left: var(--edge);
-  top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 40px + 52px * var(--size));
   max-width: min(calc(620px * var(--big)), 46vw);
   pointer-events: none;
 }
@@ -804,6 +1073,15 @@ h1.plate canvas {
   stroke-dasharray: 1;
 }
 
+/* Round the button, not under it. */
+#ring.hop svg {
+  scale: 1.3;
+}
+
+#ring.hop strong {
+  bottom: 84px;
+}
+
 #ring.release .full {
   animation: empty 1.1s linear infinite;
 }
@@ -833,43 +1111,78 @@ h1.plate canvas {
   to { stroke-dashoffset: 1; }
 }
 
-#horn {
+/* Under the left thumb: over it, or out of the way with it. */
+#act {
   position: absolute;
   left: var(--edge);
-  bottom: max(22px, env(safe-area-inset-bottom));
+  bottom: max(26px, env(safe-area-inset-bottom));
   display: grid;
+  place-content: center;
   justify-items: center;
-  color: var(--ink);
-  font: 900 calc(23px * var(--size)) / 1 var(--display);
+  width: calc(112px * var(--big));
+  height: calc(112px * var(--big));
+  color: var(--shell);
+  font: 900 calc(27px * var(--size)) / 1 var(--display);
   text-transform: uppercase;
+  isolation: isolate;
+  touch-action: none;
   animation: slip 0.3s;
 }
 
+#act::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  background: var(--red);
+  border: 4px solid var(--ink);
+  outline: 3px solid var(--shell);
+  outline-offset: -11px;
+  border-radius: 50%;
+  filter: url(#cut);
+}
+
+#act.beep::before,
+#act.her::before {
+  background: var(--yellow);
+}
+
+#act.beep,
+#act.her {
+  color: var(--ink);
+}
+
+#act.beep::before {
+  animation: honk 0.32s linear infinite;
+}
+
+@keyframes honk {
+  50% { transform: scale(1.07) rotate(4deg); }
+}
+
+#act.down {
+  animation: down 0.16s ease-out;
+}
+
+@keyframes down {
+  from { transform: scale(0.84); }
+}
+
 /* Whose wish it was, and what to do. */
-#horn canvas {
-  width: 100px;
+#act canvas {
+  position: absolute;
+  left: 50%;
+  bottom: 62%;
+  width: 92px;
   height: auto;
-  margin-bottom: -21px;
+  margin-left: -46px;
 }
 
-#horn b {
-  position: relative;
-  isolation: isolate;
-  padding: 7px 14px 9px;
-  color: var(--shell);
-  font: inherit;
-  white-space: nowrap;
-}
-
-#horn b::before {
-  background: var(--red) padding-box;
-}
-
-#horn small {
-  margin-left: 9px;
-  padding: 1px 7px 2px;
+#act small {
+  margin-top: 5px;
+  padding: 1px 8px 2px;
   border: 2px solid;
-  font: 600 calc(16px * var(--size)) / 1 var(--text);
+  font: 600 calc(15px * var(--size)) / 1 var(--text);
 }
 
 /* A day goes. */
@@ -1078,8 +1391,13 @@ h1.plate canvas {
   bottom: calc(var(--foot) + 10px);
 }
 
-/* And the horn in the picture: the paper has the name on it. */
-.looking #horn {
+/* Whoever looks at a postcard has nothing to hop over. */
+.looking #act.hop {
+  display: none;
+}
+
+/* But the horn stays in the picture: the paper has the name on it. */
+.looking #act {
   left: 26px;
   bottom: calc(var(--foot) + 10px);
 }
@@ -1215,6 +1533,10 @@ a.seal {
   gap: 26px;
 }
 
+.quiet .link {
+  white-space: nowrap;
+}
+
 .link {
   min-height: 44px;
   padding: 0 4px;
@@ -1330,9 +1652,191 @@ a.seal {
   color: inherit;
 }
 
+/* After dinner. ====================================================================================================== */
+
+/* Nothing on it but the question. The family is still there behind it, in the dark. */
+#tets {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden auto;
+  border: 0;
+  background: rgb(13 18 36 / 0.9);
+  color: var(--shell);
+  text-align: center;
+  touch-action: pan-y;
+  animation: dusk 1.1s ease-out;
+}
+
+#tets::backdrop {
+  background: none;
+}
+
+@keyframes dusk {
+  from { opacity: 0; }
+}
+
+#tets > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100%;
+  width: min(30em, 100vw - 44px);
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top)) 0 max(28px, env(safe-area-inset-bottom));
+}
+
+#tets h2 {
+  font: 800 calc(clamp(24px, 3.6vw, 34px) * var(--letters)) / 1.18 var(--display);
+  text-wrap: balance;
+}
+
+#tets .age {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 6px;
+}
+
+#tets output {
+  min-width: 2.1ch;
+  color: var(--yellow);
+  font: 900 calc(92px * var(--letters)) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+#tets .step {
+  width: 60px;
+  height: 60px;
+  border: 3px solid var(--shell);
+  border-radius: 50%;
+  color: var(--shell);
+  font: 800 34px/1 var(--display);
+}
+
+#tets .step:active {
+  background: rgb(251 244 226 / 0.2);
+}
+
+#tets input {
+  width: min(320px, 100%);
+  height: 40px;
+  margin-bottom: 8px;
+  accent-color: var(--yellow);
+  touch-action: none;
+}
+
+#tets .quiet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 22px;
+  padding: 0;
+}
+
+#tets .link {
+  color: inherit;
+}
+
+#tets .small {
+  max-width: 24em;
+  font-size: calc(14px * var(--letters));
+  opacity: 0.72;
+  text-wrap: balance;
+}
+
+#tets .once {
+  font-size: calc(18px * var(--letters));
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+#tets .number {
+  margin: -8px 0 -14px;
+  color: var(--yellow);
+  font: 900 calc(clamp(96px, 17vh, 150px) * var(--letters)) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+#tets canvas {
+  display: block;
+  max-width: min(340px, 82vw);
+  max-height: 32vh;
+}
+
+#tets .sum {
+  font-size: calc(18px * var(--letters));
+  font-weight: 600;
+}
+
+#tets .end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+#tets .after {
+  max-width: 17em;
+  font: 800 calc(23px * var(--letters)) / 1.25 var(--display);
+  text-wrap: balance;
+}
+
+/* First the counting, then what it comes to. */
+#tets .later {
+  opacity: 0;
+  visibility: hidden;
+}
+
+#tets .counted .later {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1s 0.3s;
+}
+
+#tets .counted .end.later {
+  transition-delay: 1.5s;
+}
+
+@media (max-height: 560px) {
+  #tets > div {
+    gap: 8px;
+  }
+
+  #tets output {
+    font-size: calc(62px * var(--letters));
+  }
+
+  #tets .number {
+    font-size: calc(76px * var(--letters));
+  }
+}
+
+/* Where the bike is going, under the word on the button. */
+#go small {
+  display: block;
+  margin-top: 1px;
+  font: 700 calc(14px * var(--letters)) / 1.1 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
 /* Taller than wide. ================================================================================================== */
 
 @media (max-aspect-ratio: 11/10) {
+  #go small span {
+    display: none;
+  }
+
+  #go small {
+    font-size: calc(min(12.5px, 3.5vw) * var(--letters));
+  }
+
   /* Above the window in the room there is this much wall, and no more. */
   #title {
     --plate: clamp(150px, calc((max(100vh, 178vw) * 0.335 - 94px) * 1.6), 62vw);
@@ -1356,11 +1860,6 @@ a.seal {
   #title:not(:has(.plate)),
   #title.bare {
     top: calc(max(8px, env(safe-area-inset-top)) + 50px);
-  }
-
-  [data-phase='room'] #title .note {
-    max-width: 14.4em;
-    font-size: calc(17px * var(--size));
   }
 
   /* Everything about the game can wait until you are out of the door. */
@@ -1411,7 +1910,7 @@ a.seal {
   }
 
   /* All three in one row, however narrow the phone and however long the words. */
-  #turn {
+  #add {
     min-width: min(86px, 21vw);
     padding-inline: min(20px, 4.2vw);
   }
@@ -1430,18 +1929,6 @@ a.seal {
   #hint {
     left: 50%;
     bottom: calc(max(18px, env(safe-area-inset-bottom)) + 80px);
-  }
-
-  /* Where either thumb gets to it. */
-  #horn {
-    left: 50%;
-    translate: -50%;
-  }
-
-  .looking #horn {
-    left: auto;
-    right: 24px;
-    translate: 0;
   }
 
   #caption {
@@ -1563,8 +2050,10 @@ a.seal {
   }
 
   .quiet {
+    flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 18px;
+    gap: 0 20px;
+    padding-right: 40px;
   }
 
   .foot {
@@ -1619,7 +2108,7 @@ a.seal {
     bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px);
   }
 
-  #turn {
+  #add {
     min-height: 54px;
   }
 
@@ -1656,6 +2145,22 @@ a.seal {
   #frame small {
     white-space: nowrap;
     font-size: calc(13px * var(--letters));
+  }
+
+  /* The picture is what people send. The rest makes room for it. */
+  .marks,
+  .foot:not(.address) {
+    display: none;
+  }
+
+  .choices .seal {
+    min-height: 46px;
+  }
+
+  #act {
+    bottom: 12px;
+    width: 96px;
+    height: 96px;
   }
 
   .mark {
@@ -1731,9 +2236,7 @@ a.seal {
   }
 
   .quiet {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
+    gap: 0 16px;
   }
 
   #road p {
@@ -1746,11 +2249,6 @@ a.seal {
   #title {
     --plate: min(25vw, 56vh);
     top: max(38px, env(safe-area-inset-top));
-  }
-
-  [data-phase='room'] #title {
-    --plate: min(19vw, 40vh);
-    top: max(8px, env(safe-area-inset-top));
   }
 
   [data-phase='room'] #about {
@@ -1816,7 +2314,7 @@ a.seal {
     order: -1;
   }
 
-  #turn {
+  #add {
     min-height: 50px;
   }
 
@@ -1835,12 +2333,21 @@ a.seal {
   }
 
   #road {
-    width: min(330px, 50vw);
+    width: min(330px, 44vw);
   }
 
   #caption {
     top: calc(max(12px, env(safe-area-inset-top)) + 50px);
     max-width: 50vw;
+  }
+
+  /* The clock has the left corner. Over the road ahead there is only sky. */
+  [data-phase='ride'] #caption {
+    top: max(12px, env(safe-area-inset-top));
+    left: auto;
+    right: calc(var(--edge) + 50px);
+    max-width: 44vw;
+    text-align: right;
   }
 
   #caption strong {
@@ -1873,14 +2380,20 @@ a.seal {
     font-size: calc(32px * var(--size));
   }
 
-  #horn {
+  #act {
     bottom: max(12px, env(safe-area-inset-bottom));
-    font-size: calc(20px * var(--size));
+    width: 92px;
+    height: 92px;
+    font-size: calc(22px * var(--size));
   }
 
-  #horn canvas {
-    width: 78px;
-    margin-bottom: -17px;
+  #act canvas {
+    width: 74px;
+    margin-left: -37px;
+  }
+
+  #clock strong {
+    font-size: calc(26px * var(--size));
   }
 
   #leaf {
@@ -1939,9 +2452,9 @@ a.seal {
 
   /* The card on the left, what to do with it on the right. */
   #card {
-    width: min(560px, 72vw);
+    width: min(590px, 82vw);
     display: grid;
-    grid-template-columns: auto minmax(170px, 210px);
+    grid-template-columns: auto minmax(200px, 250px);
     align-content: center;
     justify-content: end;
     gap: 6px 16px;
@@ -1973,7 +2486,8 @@ a.seal {
     gap: 0 18px;
   }
 
-  .marks {
+  .marks,
+  .foot:not(.address) {
     display: none;
   }
 
@@ -1988,25 +2502,14 @@ a.seal {
 }
 
 /* Here the card reaches as far as the tools. */
-/* On the smallest of them, what your friend got home would lie under Mum's message. */
 @media (max-height: 520px) and (min-aspect-ratio: 11/10) and (max-width: 760px) {
-  [data-phase='room'] #title.dared {
-    --plate: min(14vw, 28vh);
+  [data-phase='pack'] #title.bare {
+    top: calc(max(8px, env(safe-area-inset-top)) + 34px);
   }
 
-  [data-phase='room'] #title.dared p {
-    margin-top: 4px;
-    line-height: 1.2;
-  }
-
-  [data-phase='room'] #title.dared .pitch span + span {
-    display: none;
-  }
-}
-
-@media (max-height: 335px) and (min-aspect-ratio: 11/10) {
-  [data-phase='room'] #title.dared .pitch {
-    display: none;
+  [data-phase='pack'] #title.bare .slip {
+    max-width: 21em;
+    margin-top: 0;
   }
 }
 

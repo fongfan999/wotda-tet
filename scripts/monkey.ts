@@ -3,6 +3,7 @@
  * their minds, and then have to get home: node scripts/monkey.ts [seconds] [number]   The dev server must be running.
  * The same number plays nearly the same way again. Exits with an error if the page ever contradicts itself.
  */
+import { HOMES } from '../src/sim/homes.ts'
 import { HANDS, Studio } from './studio.ts'
 
 const PORT = process.env['PORT'] ?? '5188'
@@ -19,12 +20,12 @@ const LOOK = `(() => {
   const shown = (q) => { const e = document.querySelector(q), { display, visibility } = getComputedStyle(e); return !e.hidden && display !== 'none' && visibility !== 'hidden' }
   return {
     phase: game.view.inside ? 'room' : t.phase, page: document.querySelector('#page').dataset.phase, gas: t.gas, left: t.queue.length, scale: game.view.inside ? 99 : game.view.stage.cam.scale || 99, x: t.x,
-    load: shown('#load'), road: shown('#road'), card: shown('#card'), answer: shown('#answer'), horn: shown('#horn'), looking: shown('#frame'), done: !!document.querySelector('#card img'),
+    load: shown('#load'), road: shown('#road'), card: shown('#card'), answer: shown('#answer'), round: shown('#act'), looking: shown('#frame'), done: !!document.querySelector('#card img'),
     out: [...document.querySelectorAll('button, #note, #bubble, #caption strong, #title h1')].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden' && !e.closest('dialog') && !e.closest('.gone') && !e.getAnimations().length && !document.querySelector('#title').getAnimations().length && !e.classList.contains('hiding') && !e.classList.contains('waits')).map((e) => [e.id || e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -3 || r.right > innerWidth + 3 || r.top < -3 || r.bottom > innerHeight + 3)).map(([n, r]) => n + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(',')),
     dialog: !!document.querySelector('dialog[open]'), stretched: Math.abs(c.width / c.height - c.clientWidth / c.clientHeight) > 0.02, scrolled: scrollX + scrollY, errors: __errors.splice(0),
   }
 })()`
-interface Look { phase: string; page: string; gas: boolean; left: number; scale: number; x: number; load: boolean; road: boolean; card: boolean; answer: boolean; horn: boolean; looking: boolean; done: boolean; out: string[]; dialog: boolean; stretched: boolean; scrolled: number; errors: string[] }
+interface Look { phase: string; page: string; gas: boolean; left: number; scale: number; x: number; load: boolean; road: boolean; card: boolean; answer: boolean; round: boolean; looking: boolean; done: boolean; out: string[]; dialog: boolean; stretched: boolean; scrolled: number; errors: string[] }
 
 async function play(touch: boolean, seed: number): Promise<number> {
   let r = seed * 7919
@@ -32,12 +33,27 @@ async function play(touch: boolean, seed: number): Promise<number> {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(chance() * list.length)]!
   const sizes = touch ? PHONES : DESKS
   let [width, height] = sizes[0] as readonly [number, number]
-  const s = await Studio.open(`http://localhost:${PORT}/${pick(['', 'vi/'])}?trip=${100 + seed}${pick(['', '&got=7'])}`, width, height, 1, 5, touch, BEFORE)
+  const s = await Studio.open(`http://localhost:${PORT}/${pick(['', 'vi/'])}?que=${pick(HOMES).id}&trip=${100 + seed}${pick(['', '&got=7'])}`, width, height, 1, 5, touch, BEFORE)
   await s.run(`${HANDS}; __pass(0.3)`)
   const [log, problems]: [string[], string[]] = [[], []]
   const fingers = new Set<number>()
   const keys = new Map<string, (typeof KEYS)[number]>()
-  const look = (): Promise<Look> => s.run<Look>(LOOK)
+  /** Some buttons lead to another page. There somebody has to say where they are from, and then it goes on. */
+  let moved = 0
+  const settle = async (): Promise<void> => {
+    if (await s.run<boolean>('!!window.game && !!window.__ride').catch(() => false)) return
+    moved++
+    fingers.clear()
+    keys.clear()
+    for (let i = 0; i < 400; i++) {
+      const there = await s.run<string>(`window.__tick?.(16), window.game ? 'game' : document.querySelector('#where .stone') ? 'where' : ''`).catch(() => '')
+      if (there === 'game') return void (await s.run(`${HANDS}; __pass(0.3)`))
+      if (there === 'where') await s.run(`{ const all = [...document.querySelectorAll('#where .stone')].filter((b) => b.offsetParent); all[Math.floor(${chance()} * all.length)]?.click() }; 0`).catch(() => 0)
+      await new Promise((done) => setTimeout(done, 25))
+    }
+    throw new Error(`the page never came back, after ${log.slice(-5).join(' > ')}`)
+  }
+  const look = async (): Promise<Look> => (await settle(), s.run<Look>(LOOK))
   const key = (type: 'keyDown' | 'keyUp', k: (typeof KEYS)[number]): Promise<void> => {
     const [code, name, n] = k
     type === 'keyDown' ? keys.set(code, k) : keys.delete(code)
@@ -55,11 +71,11 @@ async function play(touch: boolean, seed: number): Promise<number> {
     const wrong = [
       ...now.errors,
       now.phase !== (now.page === 'card' ? 'home' : now.page) && `the page is at ${now.page}, the trip at ${now.phase}`,
-      now.load !== (now.phase === 'pack') && 'Turn and Ride home at the wrong time',
+      now.load !== (now.phase === 'pack') && 'Ride home at the wrong time',
       now.road !== (now.phase === 'ride' && !now.looking) && 'the road at the top at the wrong time',
       now.card && now.phase !== 'home' && 'the card at the wrong time',
       now.answer && now.phase !== 'room' && 'the answer at the wrong time',
-      now.horn && now.phase !== 'ride' && 'the horn at the wrong time',
+      now.round && now.phase !== 'ride' && 'the round button at the wrong time',
       now.looking && now.phase !== 'ride' && 'a postcard at the wrong time',
       now.out.length && `off the page: ${now.out.join('; ')}`,
       now.stretched && 'the picture is stretched',
@@ -74,9 +90,9 @@ async function play(touch: boolean, seed: number): Promise<number> {
     if ((await look()).dialog) {
       const how = pick(['Escape', 'Close', 'a click outside'])
       if (how === 'Escape') await key('keyDown', KEYS[9]), await key('keyUp', KEYS[9])
-      else if (how === 'Close') await s.run(`document.querySelector('dialog .seal').click(); 0`)
+      else if (how === 'Close') await s.run(`document.querySelector('dialog[open] .seal')?.click(); 0`)
       else await s.click(3, height - 3)
-      return `leave About by ${how}`
+      return `leave a page by ${how}`
     }
     const n = chance()
     const [x, y] = [Math.round(chance() * width), Math.round(chance() * height)]
@@ -137,31 +153,35 @@ async function play(touch: boolean, seed: number): Promise<number> {
     for (let i = 12 + Math.floor(chance() * 45); i > 0 && Date.now() < end; i--, moves++) {
       const did = await act()
       log.push(did)
-      await s.run(`__pass(${0.04 + chance() * 0.5}, undefined, 30)`)
+      await s.run(`__pass(${0.04 + chance() * 0.5}, undefined, 30)`).catch(() => 0)
       check(await look(), did)
     }
     // Enough. Now let go of everything and get home, or it does not count.
     await letGo()
-    await s.run(`document.querySelector('dialog').close(); if (game.view.inside) { game.answered(); game.start(${100 + seed + trips}) } if (game.trip.phase === 'pack') { if (!game.trip.aboard.length) game.pack(2); game.go() } 0`)
+    await s.run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); if (game.view.inside) { game.answered(); game.start(${100 + seed + trips}) } if (game.trip.phase === 'pack') { if (!game.trip.aboard.length) game.pack(2); game.go() } 0`)
     // The first time the whole way through the page, and after that only what comes last.
-    await s.run(`game.ride(${trips ? 800 + Math.floor(chance() * 36) : 700}); 0`)
+    await s.run(`game.ride(game.fromOf('village') ${trips ? `+ ${54 + Math.floor(chance() * 36)}` : '- 40'}); 0`)
     let now = await look()
     for (let i = 0; i < 440 && !now.done; i++) {
       // Whoever was just leaving home again has a new bike to load first.
-      if (now.phase === 'pack') await s.run('if (!game.trip.aboard.length) game.pack(2); game.go(); game.ride(700); 0')
+      if (now.phase === 'pack') await s.run('if (!game.trip.aboard.length) game.pack(2); game.go(); game.ride(game.fromOf("village") - 40); 0')
+      // Somebody asks how old she is. Some answer, some do not.
+      if (now.dialog) await s.run(`{ const all = [...document.querySelectorAll('#tets[open] button')].filter((b) => b.offsetParent); all[Math.floor(${chance()} * all.length)]?.click() }; 0`)
       await s.run('__pass(0.5, () => __ride(1), 20)')
       check((now = await look()), 'arriving')
     }
+    await settle()
     await s.run('__hold((window.__held = false))')
     if (now.done) trips++
     else problems.push(`never got to the card (${now.phase} at ${now.x.toFixed(0)} m), after ${log.slice(-8).join(' > ')}`), await s.run('game.start(5); 0')
-    if (chance() < 0.8) await s.run(`document.querySelector('${pick(['.choices button:nth-child(2)', '.quiet button'])}')?.click(); 0`)
+    if (chance() < 0.8) await s.run(`document.querySelector('${pick(['.choices button:nth-child(2)', '.quiet button'])}')?.click(); 0`).catch(() => 0)
+    await settle()
   }
   await s.close()
-  console.log(`${problems.length ? 'FAIL' : 'ok  '} ${touch ? 'fingers' : 'mouse and keys'} (number ${seed}): ${moves} moves, ${trips} trips home, ${problems.length} problems`)
+  console.log(`${problems.length ? 'FAIL' : 'ok  '} ${touch ? 'fingers' : 'mouse and keys'} (number ${seed}): ${moves} moves, ${trips} trips home, ${moved} times to another page, ${problems.length} problems`)
   for (const p of problems.slice(0, 5)) console.log(`     ${p}`)
   return problems.length
 }
 
-const problems = await Promise.all([play(true, number), play(false, number + 1)])
+const problems = await Promise.all([play(true, number), play(false, number + 1)].map((p) => p.catch((e: Error) => (console.log(`FAIL ${e.message}`), 1))))
 process.exit(problems.some(Boolean) ? 1 : 0)

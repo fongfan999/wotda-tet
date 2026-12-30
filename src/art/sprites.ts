@@ -1,8 +1,10 @@
 import { GIFTS, GIFT_IDS, type GiftId } from '../sim/gifts.ts'
 import { GIFT_ART } from './gifts.ts'
+import { envelope } from './envelope.ts'
 import { goat, MOODS, type Mood } from './goat.ts'
 import { Print } from './ink.ts'
 import { PLAYER, STRANGER, basketFront, bike, buffalo, duck, ear, neighbour, steady, wheel } from './people.ts'
+import { HOME } from '../sim/route.ts'
 import { bitten, sign, stone, stump, type SignId } from './signs.ts'
 
 /** A finished print, cut out and kept. Measurements in centimetres. */
@@ -36,9 +38,9 @@ export function put(g: CanvasRenderingContext2D, s: Sprite, x: number, y: number
   g.restore()
 }
 
-const SIGNS: readonly SignId[] = ['bump', 'hole', 'planks', 'ducks', 'buffalo', 'sheep']
+const SIGNS: readonly SignId[] = ['bump', 'hole', 'planks', 'melons', 'ducks', 'buffalo', 'sheep']
 /** Every word that is part of a drawing, so that its letters are loaded before anything is printed. */
-const LETTERS = 'TẾT GẠO NGỌT PHÚC BÁNH QUY LOA KÉO PHỞ CƠM TẤM CÀ PHÊ HỚT TÓC MÌ TIỆM VÀNG TẠP HÓA SỬA XE HOA TƯƠI VÉ SỐ BẮC NAM LÀNG TA CHÚC XUÂN VUI HÀ NỘI QL 0123456789.'
+const LETTERS = 'TẾT GẠO NGỌT PHÚC BÁNH QUY LOA KÉO PHỞ CƠM TẤM CÀ PHÊ HỚT TÓC MÌ TIỆM VÀNG TẠP HÓA SỬA XE HOA TƯƠI VÉ SỐ BẮC NAM LÀNG TA CHÚC XUÂN VUI QL 0123456789.' + HOME.name.toLocaleUpperCase('vi')
 
 /** Prints each one the first time it is looked at. */
 function lazily<K extends string>(names: readonly K[], print: (name: K) => Sprite): Record<K, Sprite> {
@@ -55,7 +57,7 @@ function lazily<K extends string>(names: readonly K[], print: (name: K) => Sprit
   return all
 }
 
-type Prop = 'player' | 'resting' | 'stranger' | 'wheel' | 'ear' | 'basket' | 'duck' | 'buffalo' | 'neighbour' | 'wet0' | 'wet1' | 'bite' | 'stump'
+type Prop = 'player' | 'resting' | 'stranger' | 'wheel' | 'ear' | 'basket' | 'duck' | 'buffalo' | 'neighbour' | 'wet0' | 'wet1' | 'bite' | 'stump' | 'envelope'
 /** Width, height, where the feet are, and how it is drawn. */
 const PROPS: Record<Prop, readonly [w: number, h: number, ox: number, oy: number, draw: (p: Print) => void]> = {
   player: [260, 200, 150, 164, (p) => bike(p, PLAYER)],
@@ -72,6 +74,7 @@ const PROPS: Record<Prop, readonly [w: number, h: number, ox: number, oy: number
   wet1: [260, 200, 150, 164, (p) => bike(steady(p), { ...PLAYER, wet: 1 })],
   // A road sign, in the mouth of the goat, and the post it was on.
   bite: [50, 72, 14, 8, bitten],
+  envelope: [44, 58, 22, 29, envelope],
   stump: [68, 150, 34, 145, stump],
 }
 
@@ -129,9 +132,10 @@ export class Sprites {
     this.rest.shift()?.()
   }
 
-  stone(km: string): Sprite {
-    let s = this.stones.get(km)
-    if (!s) this.stones.set(km, (s = cut(this.px, 64, 92, 32, 88, this.stones.size + 90, (p) => stone(p, km))))
+  stone(km: string, road?: string): Sprite {
+    const name = `${road} ${km}`
+    let s = this.stones.get(name)
+    if (!s) this.stones.set(name, (s = cut(this.px, 64, 92, 32, 88, this.stones.size + 90, (p) => stone(p, km, HOME.name, road))))
     return s
   }
 }

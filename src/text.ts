@@ -1,5 +1,7 @@
+import { SOUTH, ways } from './kin.ts'
 import type { GiftId } from './sim/gifts.ts'
 import type { PlaceId } from './sim/road.ts'
+import { HOME } from './sim/route.ts'
 import type { Hand } from './story.ts'
 
 export type Lang = 'en' | 'vi'
@@ -11,23 +13,25 @@ interface Words {
   title: string
   /** Under the title: how long until Tết, and what that is. */
   days(days: number | undefined): string
-  dared(n: number, here: boolean): string
+  dared(n: number): string
   /** What Mum writes to somebody who has been home before. */
   ask(days: number | undefined): string
   mumAt: string
   drop: { touch: string; mouse: string }
-  twist: { touch: string; mouse: string }
-  basket: { touch: string; mouse: string }
+  place: { touch: string; mouse: string }
   /** Said once, to somebody who has just lost something for the first time, and once to somebody who has never stopped anywhere. */
   ease: { touch: string; mouse: string }
   stop: { touch: string; mouse: string }
   /** And once a trip, until you have done it, when nobody else is going to bring what you have lost. */
   lost: { touch: string; mouse: string }
   more(n: number): string
-  turn: string
+  add: string
   ride: string
   hold: { touch: string; mouse: string }
   release: string
+  /** The button under the left thumb, and what is shouted when it is time for it. */
+  hop: string
+  jump: { touch: string; mouse: string }
   onward: { touch: string; mouse: string }
   beep: string
   kilos(n: number): string
@@ -36,8 +40,9 @@ interface Words {
   /** The one to beat, if there is one, on the line at the top. */
   friend(n: number): string
   km(n: number): string
-  /** When you will be home, going on like this. */
-  due(clock: string): string
+  /** Under the clock that counts down, and once there is nothing left to count. */
+  until: string
+  over: string
   /** Where the road begins. */
   from: string
   places: Record<PlaceId, string>
@@ -52,6 +57,9 @@ interface Words {
   /** And on the morning you leave: how long it is until the next one. */
   only(days: number): { band: string; when: string }
   result(packed: number, home: number): string
+  /** On the card, big: where you have come home to. And under your new name what you have done. */
+  homeTo: string
+  did(packed: number, home: number, envelopes: number): string
   /** On the card, if a proper load has got home and nothing is missing. */
   seal: readonly string[]
   /** While Mum is counting: so many of these, and how many your friend got home. */
@@ -66,9 +74,22 @@ interface Words {
   copied: string
   next: string
   again: string
+  /** After a friend's trip to where your friend is from. */
+  mine: string
+  /** Somewhere else: your mother's village, or where you have married. */
+  other: string
   /** On the picture you find when you come back to a ride. */
   afresh: string
   text: { button: string; words: string }
+  /** After dinner: how old is the one who waits for you, and how many times will you still sit here together? */
+  count: {
+    link: string; ask: string; age: string; less: string; more: string; go: string; gone: string; skip: string; secret: string
+    once: string; left: string; days(n: number): string; honest: string; few: string; fewer: string
+    incense: string; light: string; home: string
+    after: string; back: string; calendar: string; share: string
+    /** What goes with the picture, what stands on it, and what the calendar says. */
+    shared(n: number): string; picture: [string, string, string]; event: string; tickets: string
+  }
   best(n: number): string
   /** After a dare: how the two of you did. */
   against(friend: number, home: number): string
@@ -77,7 +98,7 @@ interface Words {
   look: string
   sound: { on: string; off: string }
   /** For whoever listens to this page instead of looking at it. */
-  told: { stage: string; hold: string; release: string; next(name: string, weight: string): string; tied: string; fell(name: string): string }
+  told: { stage: string; hold: string; release: string; hop: string; next(name: string, weight: string): string; tied: string; fell(name: string): string }
   language: string
   about: string
   close: string
@@ -103,32 +124,44 @@ interface Words {
 const en: Words = {
   title: 'Home for Tết',
   days: (n) => (n === undefined ? 'Tết is New Year in Vietnam. Everybody goes home.' : !n ? 'It’s Tết, the Vietnamese New Year. Everybody is home.' : n === 1 ? 'Tomorrow is Tết, the Vietnamese New Year. Everybody goes home.' : `${n} days to Tết, the Vietnamese New Year. Everybody goes home.`),
-  dared: (n, here) => `Your friend got ${n || 'none'} ${here ? 'of these' : n === 1 ? 'gift' : n ? 'gifts' : 'of the gifts'} home. Your turn.`,
+  dared: (n) => `Your friend got ${n || 'none'} of these home to ${HOME.name.replaceAll(' ', '\u00a0')}. Your\u00a0turn.`,
   ask: (n) => (n === undefined ? 'There are still rice cakes left. Come back.' : n > 30 ? 'You’re not coming on that motorbike again, are you?' : n > 7 ? 'Your father has painted the gate.' : n > 1 ? 'I’ve bought the leaves for the rice cakes.' : 'Your father keeps looking at the gate.'),
   mumAt: 'Mum · 05:58',
-  drop: { touch: 'Slide, then let go', mouse: 'Move with the mouse or\u00a0←\u00a0→, drop with a click or\u00a0Space' },
-  twist: { touch: 'Turn it, if that fits better', mouse: 'R turns it, if that fits better' },
-  basket: { touch: 'The basket is free too', mouse: 'The basket is free too' },
-  ease: { touch: 'Let go before bumps', mouse: 'Let go before bumps' },
+  drop: { touch: 'Tap to pile on one more', mouse: 'Click or press\u00a0Space to pile on one more' },
+  place: { touch: 'Drag it to put it somewhere else', mouse: 'Drag it to put it somewhere else' },
+  ease: { touch: 'Hop over it, or let go before it', mouse: 'Hop over it, or let go before it' },
   stop: { touch: 'Let go to stop and look', mouse: 'Let go to stop and look' },
   lost: { touch: 'Stop, and somebody brings it back', mouse: 'Stop, and somebody brings it back' },
   more: (n) => (n === 1 ? 'Last one' : `${n - 1} more`),
-  turn: 'Turn',
+  add: 'One more',
   ride: 'Ride home',
   hold: { touch: 'Hold', mouse: 'Hold the mouse or Space' },
   release: 'Let go!',
+  hop: 'Hop',
+  jump: { touch: 'Hop!', mouse: 'Hop! Press ↑' },
   onward: { touch: 'Hold to ride on', mouse: 'Hold the mouse or Space to ride on' },
   beep: 'Beep',
   kilos: (n) => `${n} kg`,
   gifts: (n, of = n) => (n < of ? `${n} of ${of} gifts` : n === 1 ? '1 gift' : `${n} gifts`),
   friend: (n) => `friend ${n}`,
   km: (n) => `${n.toLocaleString('en-GB')} km`,
-  due: (clock) => `home by ${clock}`,
+  until: 'to midnight',
+  over: 'Happy New Year',
   from: 'Saigon',
-  places: { city: 'Saigon', rubber: 'Đồng Nai', dunes: 'Mũi Né', cham: 'Phan Rang', bay: 'Nha Trang', cape: 'Phú Yên', mai: 'An Nhơn', lantern: 'Hội An', dragon: 'Đà Nẵng', pass: 'Hải Vân Pass', river: 'Huế', caves: 'Phong Nha', doong: 'Sơn Đoòng', ngang: 'Ngang Pass', karst: 'Ninh Bình', village: 'Nearly home' },
+  places: { city: 'Saigon', rubber: 'Đồng Nai', vungtau: 'Vũng Tàu', vinhhy: 'Vĩnh Hy', eogio: 'Quy Nhơn', lyson: 'Lý Sơn', lam: 'Sông Lam', halong: 'Hạ Long', terraces: 'Up north', highland: 'Tây Nguyên', mekong: 'Sa Đéc', market: 'Cái Răng', dunes: 'Mũi Né', cham: 'Phan Rang', bay: 'Nha Trang', cape: 'Phú Yên', mai: 'An Nhơn', lantern: 'Hội An', dragon: 'Đà Nẵng', pass: 'Hải Vân Pass', river: 'Huế', caves: 'Phong Nha', doong: 'Sơn Đoòng', ngang: 'Ngang Pass', karst: 'Ninh Bình', village: 'Nearly home' },
   lines: {
     city: ['Everyone left early to beat the traffic. This is the traffic.', 'The flower boats have come up from the Mekong.'],
     rubber: ['The South has no autumn. Nobody told the rubber trees.', 'The rubber trees turn red just before Tết.'],
+    vungtau: ['The sea, at last. The goat has questions.', 'He stands on that hill with his arms open, all year round.'],
+    vinhhy: ['The road got jealous of the sea and moved in with it.', 'Grapes on one side, coral on the other.'],
+    eogio: ['The wind lives here. It has met your luggage.', 'Every fishing boat on this beach is round.'],
+    lyson: ['An island volcano that grows garlic.', 'White sand, black rock, and garlic drying in between.'],
+    lam: ['People here say little and send everything home.', 'The song about this river makes grown men look away.'],
+    halong: ['Two thousand islands, and somebody lives on that one.', 'A dragon landed here. The islands are what she spat out.'],
+    terraces: ['Somebody dug these stairs by hand, and then grew lunch on them.', 'Peach blossom, smoke, and one more bend.'],
+    highland: ['The snow on these hills is coffee, in bloom.', 'Red earth. It will be on your trousers until March.'],
+    mekong: ['The flowers stand on stilts. They are watered by boat.', 'Every pot here has a bus to catch.'],
+    market: ['Whatever hangs on the pole is what the boat sells.', 'Breakfast comes to you, if you hold on to its boat.'],
     dunes: ['These dunes had another shape this morning.', 'Red sand, blue boats, and no shade at all.'],
     cham: ['700 years old, still in use. Also: sheep.', 'Nobody is sure what holds the bricks together.'],
     bay: ['That mountain is a woman asleep.', 'Even the fishing boats come home for New Year.'],
@@ -150,6 +183,8 @@ const en: Words = {
   year: (now) => `Tết ${tetDay(0, now).getUTCFullYear()}`,
   only: (n) => ({ band: 'Only', when: n === 1 ? 'day to Tết' : 'days to Tết' }),
   seal: ['Not one', 'lost'],
+  homeTo: `Home to ${HOME.name}`,
+  did: (packed, home, envelopes) => [`${HOME.km.toLocaleString('en-GB')} km`, packed ? `${home}/${packed} gifts` : 'no gifts, one dog', ...(envelopes ? [`${envelopes} lucky envelopes`] : [])].join(' · '),
   of: (packed, friend) => `of ${packed} got home${friend === undefined ? '' : ` · your friend: ${friend}`}`,
   result: (packed, home) => {
     if (!packed) return 'You left Saigon with nothing but the dog.'
@@ -157,10 +192,10 @@ const en: Words = {
     return `${packed} gifts left Saigon. ${home < packed ? home || 'None' : packed === 2 ? 'Both' : `All ${home}`} got home.`
   },
   shareText: (packed, home, link) => {
-    if (!packed) return 'I rode 1,700 km home for Tết with nothing but the dog.'
+    if (!packed) return `I rode ${HOME.km.toLocaleString('en-GB')} km home to ${HOME.name} for Tết with nothing but the dog.`
     if (!home) return `I left Saigon with ${packed === 1 ? '1 gift' : `${packed} gifts`} on my motorbike and got home for Tết with none.${link ? ' Your turn.' : ''}`
     const got = home < packed ? `${home} of ${packed} gifts` : packed === 1 ? 'my one gift' : packed === 2 ? 'both gifts' : `all ${packed} gifts`
-    return `I got ${got} home for Tết on ${packed === 1 ? 'a' : 'one'} motorbike.${link ? ' Same gifts, same road: your turn.' : ''}`
+    return `I got ${got} home to ${HOME.name} for Tết on ${packed === 1 ? 'a' : 'one'} motorbike.${link ? ' Same gifts, same road: your turn.' : ''}`
   },
   send: 'Send to a friend',
   save: 'Save picture',
@@ -168,18 +203,33 @@ const en: Words = {
   copy: 'Copy link',
   copied: 'Copied',
   next: 'Next Tết',
-  again: 'Same gifts again',
+  again: 'Ride again',
+  mine: 'Ride to my hometown',
+  other: 'Change hometown',
   afresh: 'Start again',
   text: { button: 'Text your mum', words: 'I’ve eaten, Mum.' },
+  count: {
+    link: 'Tếts left?', ask: 'The one who waits for you at home: how old are they this year?', age: 'Age', less: 'A year younger', more: 'A year older', go: 'Count the Tếts we have left',
+    gone: 'They are no longer with us', skip: 'Skip', secret: 'The number stays on this screen. It is not saved or sent.',
+    once: 'If you come home once a year, there are about', left: 'Tếts left',
+    days: (n) => `Five days each time. ${n} days together.`, honest: 'Counted to the age of 85. May there be many more.',
+    few: 'Let’s not count.', fewer: 'This is the Tết to be home for.',
+    incense: 'Light a stick of incense. Tell them you’re home.', light: 'I’m home',
+    home: 'At Tết, those who have gone come home too. Tonight everybody is here.',
+    after: 'The work will still be there next year. Sort things out, and go home.', back: 'Back to the table', calendar: 'Put it in my calendar', share: 'Share this',
+    shared: (n) => `I have about ${n} Tếts left at home. How many do you have?`, picture: ['I have about', 'Tếts left at home', 'And you?'],
+    event: 'Home for Tết', tickets: 'Buy the ticket home for Tết',
+  },
   best: (n) => `Best: ${n}`,
   against: (friend, home) => `Your friend got ${friend || 'none'} home. You got ${home || 'none'}.`,
   seen: (n, of) => `${n || 'None'} of ${of} places seen`,
   look: 'Let go of the gas to stop and look.',
   sound: { on: 'Turn sound on', off: 'Turn sound off' },
   told: {
-    stage: 'A loaded motorbike on the road from Saigon to a village in the north',
+    stage: `A loaded motorbike on the road from Saigon to a village in ${HOME.name}`,
     hold: 'Hold the screen or the space bar to ride. Let go to slow down.',
     release: 'Let go!',
+    hop: 'Hop! Arrow up, or the button on the left.',
     next: (name, weight) => `Next: ${name}, ${weight}.`,
     tied: 'Tied on.',
     fell: (name) => `Fell off: ${name}.`,
@@ -221,14 +271,14 @@ const en: Words = {
       melon: 'Did you knock on it first?',
       speaker: 'The neighbours will move out.',
       stools: 'Good. Your uncles are coming. All of them.',
-      fan: 'A fan? In this cold?',
+      fan: HOME.tongue === 'nam' ? 'The old one still works.' : 'A fan? In this cold?',
       teddy: 'Who is this for? Are you seeing someone?',
       blanket: 'The peacock one! Now this is quality.',
       cookies: 'Perfect. I need something to keep my thread in.',
       suitcase: 'All laundry, isn’t it?',
-      banhchung: 'I made forty of these. Two more can’t hurt.',
+      banhchung: SOUTH ? 'I made forty round ones. Now we have square ones, too.' : 'I made forty of these. Two more can’t hurt.',
       kumquat: 'Every kumquat still on it. That’s my child.',
-      peach: 'It’s cold up here. Will it still open?',
+      peach: SOUTH ? 'We have one in the yard. Now it has company.' : 'It’s cold up here. Will it still open?',
       soda: 'The children will be awake until March.',
       jug: 'We have a well.',
     },
@@ -238,33 +288,45 @@ const en: Words = {
 const vi: Words = {
   title: 'Về Quê Ăn Tết',
   days: (n) => (n === undefined ? 'Tết đến là ai cũng về nhà.' : !n ? 'Tết rồi. Ai cũng về nhà.' : n === 1 ? 'Mai là Tết rồi. Ai cũng về nhà.' : `Còn ${n} ngày nữa là Tết. Ai cũng về nhà.`),
-  dared: (n) => (n ? `Có người chở được ${n}\u00a0món về đến nhà rồi đấy. Thử\u00a0xem!` : 'Có người về đến nhà tay\u00a0không. Thử\u00a0xem!'),
-  ask: (n) => (n === undefined ? 'Vẫn còn bánh chưng đấy. Lại về đi con.' : n > 30 ? 'Đã mua vé xe chưa con?' : n > 7 ? 'Bố vừa sơn lại cổng.' : n > 1 ? 'Mẹ mua lá dong rồi.' : 'Bố cứ nhìn ra cổng mãi.'),
-  mumAt: 'Mẹ · 05:58',
-  drop: { touch: 'Kéo rồi thả tay', mouse: 'Di chuột hoặc phím\u00a0←\u00a0→, bấm\u00a0chuột hoặc phím\u00a0cách để\u00a0thả' },
-  twist: { touch: 'Xoay thử cho vừa', mouse: 'Bấm R để xoay cho vừa' },
-  basket: { touch: 'Giỏ trước còn trống kìa', mouse: 'Giỏ trước còn trống kìa' },
-  ease: { touch: 'Nhả ga trước ổ gà', mouse: 'Nhả ga trước ổ gà' },
+  dared: (n) => (n ? `Có người chở được ${n}\u00a0món về ${HOME.name.replaceAll(' ', '\u00a0')} rồi. Tới\u00a0lượt\u00a0bạn!` : `Có người về ${HOME.name.replaceAll(' ', '\u00a0')} tay\u00a0không. Tới\u00a0lượt\u00a0bạn!`),
+  ask: (n) => (n === undefined ? ways('Vẫn còn bánh chưng đấy. Lại về đi con.', 'Bánh tét còn nhiều lắm. Về nữa đi con.', 'Bánh còn nhiều lắm. Về nữa đi con.') : n > 30 ? 'Đã mua vé xe chưa con?' : n > 7 ? ways('Bố vừa sơn lại cổng.', 'Ba mới sơn lại cổng.', 'Bố mới sơn lại cổng.') : n > 1 ? ways('Mẹ mua lá dong rồi.', 'Má mua lá chuối rồi.', 'Mẹ mua lá gói bánh rồi.') : ways('Bố cứ nhìn ra cổng mãi.', 'Ba cứ ngó ra ngõ hoài.', 'Bố cứ nhìn ra ngõ hoài.')),
+  mumAt: ways('Mẹ · 05:58'),
+  drop: { touch: 'Chạm để chất thêm một món', mouse: 'Bấm chuột hoặc phím\u00a0cách để chất thêm' },
+  place: { touch: 'Muốn đặt chỗ khác thì kéo', mouse: 'Muốn đặt chỗ khác thì kéo' },
+  ease: { touch: 'Nhảy qua, hoặc nhả ga đi chậm lại', mouse: 'Nhảy qua, hoặc nhả ga đi chậm lại' },
   stop: { touch: 'Nhả ga để dừng lại ngắm', mouse: 'Nhả ga để dừng lại ngắm' },
   lost: { touch: 'Dừng lại đi, có người mang trả', mouse: 'Dừng lại đi, có người mang trả' },
   more: (n) => (n === 1 ? 'Món cuối cùng' : `Còn ${n - 1} món`),
-  turn: 'Xoay',
+  add: 'Chất thêm',
   ride: 'Về quê',
   // Not "thả tay": on a motorbike that is riding without hands.
   hold: { touch: 'Nhấn giữ', mouse: 'Giữ chuột hoặc phím cách' },
   release: 'Nhả ga!',
+  hop: 'Nhảy',
+  jump: { touch: 'Nhảy!', mouse: 'Nhảy! Phím ↑' },
   onward: { touch: 'Nhấn giữ để đi tiếp', mouse: 'Giữ chuột hoặc phím cách để đi tiếp' },
-  beep: 'Bấm còi',
+  beep: 'Bíp',
   kilos: (n) => `${String(n).replace('.', ',')} kg`,
   gifts: (n, of = n) => (n < of ? `${n}/${of} món` : `${n} món quà`),
   friend: (n) => `người ta ${n}`,
   km: (n) => `còn ${n.toLocaleString('vi-VN')} km`,
-  due: (clock) => `${clock} đến nhà`,
+  until: 'đến Giao thừa',
+  over: 'Sang năm mới rồi',
   from: 'Sài Gòn',
-  places: { city: 'Sài Gòn', rubber: 'Đồng Nai', dunes: 'Mũi Né', cham: 'Phan Rang', bay: 'Nha Trang', cape: 'Phú Yên', mai: 'An Nhơn', lantern: 'Hội An', dragon: 'Đà Nẵng', pass: 'Đèo Hải Vân', river: 'Huế', caves: 'Phong Nha', doong: 'Sơn Đoòng', ngang: 'Đèo Ngang', karst: 'Ninh Bình', village: 'Sắp về đến nhà' },
+  places: { city: 'Sài Gòn', rubber: 'Đồng Nai', vungtau: 'Vũng Tàu', vinhhy: 'Vĩnh Hy', eogio: 'Quy Nhơn', lyson: 'Lý Sơn', lam: 'Sông Lam', halong: 'Hạ Long', terraces: 'Vùng cao', highland: 'Tây Nguyên', mekong: 'Sa Đéc', market: 'Cái Răng', dunes: 'Mũi Né', cham: 'Phan Rang', bay: 'Nha Trang', cape: 'Phú Yên', mai: 'An Nhơn', lantern: 'Hội An', dragon: 'Đà Nẵng', pass: 'Đèo Hải Vân', river: 'Huế', caves: 'Phong Nha', doong: 'Sơn Đoòng', ngang: 'Đèo Ngang', karst: 'Ninh Bình', village: 'Sắp về đến nhà' },
   lines: {
     city: ['Ai cũng đi sớm cho khỏi kẹt xe. Thế là kẹt xe từ sớm.', 'Ghe hoa miền Tây đã lên tới bến.'],
     rubber: ['Miền Nam làm gì có mùa thu. Cao su đâu có biết.', 'Cứ gần Tết, rừng cao su lại đỏ lá.'],
+    vungtau: ['Biển kia rồi! Con dê hỏi cái gì mà to thế.', 'Tượng Chúa dang tay trên núi Nhỏ, ai về cũng đón.'],
+    vinhhy: ['Đường ven biển đẹp nhất nước, mà ai cũng đang vội.', 'Một bên nho chín, một bên san hô.'],
+    eogio: ['Gió ở đây có hộ khẩu. Giữ chặt đồ nhé.', 'Eo Gió: tóc bay một hướng, mũ bay một nẻo.'],
+    lyson: ['Đảo núi lửa mà trồng được tỏi.', 'Cát trắng, đá đen, ở giữa là tỏi.'],
+    lam: ['Người ở đây nói ít, mà cái gì cũng gửi về nhà.', 'Đi mô rồi cũng nhớ về, câu ấy của người ở đây.'],
+    halong: ['Hai nghìn hòn đảo, hòn nào cũng có tên.', 'Rồng mẹ đáp xuống đây rồi ở lại luôn.'],
+    terraces: ['Cầu thang này các cụ đào bằng tay, để trồng lúa.', 'Hoa đào, khói bếp, và thêm một khúc cua nữa.'],
+    highland: ['Trắng đồi thế kia không phải tuyết. Hoa cà phê đấy.', 'Đất đỏ bám gấu quần, về đến Tết chưa sạch.'],
+    mekong: ['Hoa Sa Đéc đứng trên giàn, tưới bằng xuồng.', 'Chậu nào ở đây cũng đang chờ xe đi ăn Tết.'],
+    market: ['Ghe bán gì thì treo cái đó lên cây bẹo.', 'Hủ tiếu tự chèo tới tận nơi.'],
     dunes: ['Đồi cát bay. Sáng nay còn dáng khác.', 'Cát đỏ, biển xanh, nắng không chỗ trốn.'],
     cham: ['Tháp Chăm 700 tuổi, nay vẫn cúng lễ. Ngoài ra còn có cừu.', 'Nắng như rang, gió như phang, cừu vẫn ung dung.'],
     bay: ['Núi Cô Tiên nằm ngủ ngoài kia.', 'Tháp Bà lên đèn, ghe cá cũng về ăn Tết.'],
@@ -281,11 +343,13 @@ const vi: Words = {
     village: ['Về đây chẳng ai gọi tên mình.', 'Qua cổng làng là ngửi thấy mùi Tết.'],
   },
   home: { name: 'Nhà', line: 'Nhà vẫn để đèn.' },
-  writes: { mum: 'Mẹ', dad: 'Mẹ', ti: 'Tí, máy của bà ngoại', gran: 'Bà, máy của mẹ', radio: 'Bộ đàm CSGT' },
-  page: (d) => ({ band: d < 30 ? 'Tháng Chạp' : `Giêng ${yearName(new Date())}`, note: ({ 26: 'mua lá dong', 27: 'gói bánh', 28: 'đụng lợn', 29: 'con về', 31: 'nhà ngoại', 32: 'thầy cô', 33: 'hóa vàng', 34: 'con đi' } as Record<number, string>)[d] ?? '' }),
+  writes: { mum: ways('Mẹ'), dad: ways('Mẹ'), ti: ways('Tí, máy của bà ngoại'), gran: ways('Bà, máy của mẹ'), radio: 'Bộ đàm CSGT' },
+  page: (d) => ({ band: d < 30 ? 'Tháng Chạp' : `Giêng ${yearName(new Date())}`, note: ({ 26: ways('mua lá dong', 'mua lá chuối', 'mua lá'), 27: 'gói bánh', 28: ways('đụng lợn', 'làm heo', 'làm heo'), 29: 'con về', 31: 'nhà ngoại', 32: 'thầy cô', 33: 'hóa vàng', 34: 'con đi' } as Record<number, string>)[d] ?? '' }),
   year: (now) => `Tết ${yearName(now)}`,
   only: () => ({ band: 'Chỉ còn', when: 'ngày nữa là Tết' }),
   seal: ['Đủ cả'],
+  homeTo: `Về ${HOME.name} ăn Tết`,
+  did: (packed, home, envelopes) => [`${HOME.km.toLocaleString('vi-VN')} km`, packed ? `${home}/${packed} món quà` : 'một con chó', ...(envelopes ? [`${envelopes} lì xì`] : [])].join(' · '),
   of: (packed, friend) => `trên ${packed} món về đến nhà${friend === undefined ? '' : ` · người ta: ${friend}`}`,
   result: (packed, home) => {
     if (!packed) return 'Rời Sài Gòn chỉ có mỗi con chó đi cùng.'
@@ -293,9 +357,9 @@ const vi: Words = {
     return `Rời Sài Gòn ${packed} món, về nhà ${home >= packed ? `đủ cả ${home}` : home ? `còn ${home}` : 'chẳng còn món nào'}.`
   },
   shareText: (packed, home, link) => {
-    if (!packed) return 'Chạy 1.700 cây số về quê ăn Tết, trên xe chỉ có mỗi con chó.'
+    if (!packed) return `Chạy ${HOME.km.toLocaleString('vi-VN')} cây số về ${HOME.name} ăn Tết, trên xe chỉ có mỗi con chó.`
     const got = !home ? 'chẳng còn món nào' : packed === 1 ? 'vẫn còn' : home < packed ? `còn ${home}` : `đủ cả ${home}`
-    return `Chở ${packed} món quà về quê ăn Tết, đến nhà ${got}.${link ? ' Đồ y chang, đường y chang: tới lượt bạn.' : ''}`
+    return `Chở ${packed} món quà về ${HOME.name} ăn Tết, đến nhà ${got}.${link ? ' Đồ y chang, đường y chang: tới lượt bạn.' : ''}`
   },
   send: 'Khoe với bạn bè',
   save: 'Lưu ảnh',
@@ -303,9 +367,23 @@ const vi: Words = {
   copy: 'Sao chép liên kết',
   copied: 'Đã sao chép',
   next: 'Tết sau',
-  again: 'Chở lại lần nữa',
+  again: 'Chở lại',
+  mine: 'Về quê mình',
+  other: 'Đổi quê',
   afresh: 'Đi lại từ đầu',
-  text: { button: 'Nhắn cho mẹ', words: 'Con ăn rồi mẹ ạ.' },
+  text: { button: ways('Nhắn cho mẹ'), words: ways('Con ăn rồi mẹ ạ.', 'Con ăn rồi má.', 'Con ăn rồi mẹ.') },
+  count: {
+    link: 'Còn mấy cái Tết?', ask: ways('Người chờ bạn ở nhà năm nay bao nhiêu tuổi?', undefined, 'Người chờ bạn ở nhà năm ni bao nhiêu tuổi?'), age: 'Tuổi', less: 'Bớt một tuổi', more: 'Thêm một tuổi', go: 'Đếm xem còn mấy cái Tết',
+    gone: 'Người ấy không còn nữa', skip: 'Bỏ qua', secret: 'Con số này chỉ ở trên màn hình. Không lưu, không gửi đi đâu.',
+    once: 'Nếu mỗi năm về một lần, thì còn chừng', left: 'cái Tết',
+    days: (n) => `Mỗi Tết năm ngày. ${n} ngày bên nhau.`, honest: 'Đếm đến năm 85 tuổi. Mong là còn nhiều hơn thế.',
+    few: 'Thôi, không đếm nữa.', fewer: 'Tết này là cái Tết đáng về nhất.',
+    incense: ways('Thắp một nén hương. Thưa là con đã về.', 'Thắp một cây nhang. Thưa là con đã về.', 'Thắp một cây hương. Thưa là con đã về.'), light: ways('Con về rồi ạ', 'Dạ, con về rồi', 'Dạ, con về rồi'),
+    home: 'Tết, ông bà cũng về. Đêm nay nhà mình đông đủ.',
+    after: 'Công việc sang năm vẫn còn. Sắp xếp công việc, về nhà thôi.', back: ways('Vào ăn cơm', 'Vô ăn cơm', 'Vô ăn cơm'), calendar: 'Đặt lịch về quê', share: 'Gửi hình này',
+    shared: (n) => `Tôi còn chừng ${n} cái Tết ở nhà. Còn bạn?`, picture: ['Tôi còn chừng', 'cái Tết ở nhà', 'Còn bạn?'],
+    event: 'Về quê ăn Tết', tickets: 'Mua vé về quê ăn Tết',
+  },
   best: (n) => `Kỷ lục ${n} món`,
   // The child next door, whom every mother in Vietnam holds up as an example.
   against: (friend, home) => `Con nhà người ta: ${friend} món. Con nhà bà Lan: ${home} món.`,
@@ -313,9 +391,10 @@ const vi: Words = {
   look: 'Muốn dừng lại ngắm thì nhả ga.',
   sound: { on: 'Bật tiếng', off: 'Tắt tiếng' },
   told: {
-    stage: 'Chiếc xe máy chở đầy quà trên đường từ Sài Gòn về một làng quê miền Bắc',
+    stage: `Chiếc xe máy chở đầy quà trên đường từ Sài Gòn về quê ở ${HOME.name}`,
     hold: 'Nhấn giữ màn hình hoặc phím cách để chạy. Thả ra để chậm lại.',
     release: 'Nhả ga!',
+    hop: 'Nhảy! Phím mũi tên lên, hoặc nút bên trái.',
     next: (name, weight) => `Món tiếp theo: ${name}, ${weight}.`,
     tied: 'Đã buộc.',
     fell: (name) => `Rơi mất ${name}.`,
@@ -332,40 +411,40 @@ const vi: Words = {
     'Trò chơi không gửi gì ra khỏi máy của bạn. Kỷ lục được lưu ngay trong trình duyệt này.',
   ],
   names: {
-    banhchung: 'bánh chưng', kumquat: 'cây quất', peach: 'cành mai', fridge: 'tủ lạnh', washer: 'máy giặt', tv: 'ti vi', rice: 'bao gạo', soda: 'thùng nước ngọt',
-    hens: 'đôi gà', goat: 'con dê', fish: 'cá vàng', melon: 'dưa hấu', speaker: 'loa kéo', stools: 'ghế nhựa', fan: 'quạt điện', teddy: 'gấu bông to',
-    blanket: 'chăn con công', cookies: 'hộp bánh quy', suitcase: 'va li', jug: 'bình nước',
+    banhchung: 'bánh chưng', kumquat: ways('cây quất', 'cây tắc', 'cây quất'), peach: 'cành mai', fridge: 'tủ lạnh', washer: 'máy giặt', tv: 'ti vi', rice: 'bao gạo', soda: 'thùng nước ngọt',
+    hens: ways('đôi gà', 'cặp gà', 'cặp gà'), goat: 'con dê', fish: 'cá vàng', melon: 'dưa hấu', speaker: 'loa kéo', stools: 'ghế nhựa', fan: 'quạt điện', teddy: 'gấu bông to',
+    blanket: ways('chăn con công', 'mền con công', 'mền con công'), cookies: 'hộp bánh quy', suitcase: 'va li', jug: 'bình nước',
   },
   mum: {
-    hello: 'Về rồi đấy à con?',
-    late: 'Chưa ai vào nhà đâu. Chờ con xông đất.',
-    many: 'Con khuân cả cái chợ về đấy à?',
-    some: 'Vẽ chuyện! Mua làm gì cho tốn tiền.',
-    few: 'Gầy quá con ạ.',
-    none: 'Về tay không à? … Con về là quà rồi.',
-    noGoat: 'Thế con dê đâu rồi?',
-    itWalked: 'Ơ, nó tự đi bộ về kìa.',
+    hello: ways('Về rồi đấy à con?', 'Về rồi hả con?', 'Về rồi đó à con?'),
+    late: ways('Chưa ai vào nhà đâu. Chờ con xông đất.', 'Chưa ai vô nhà đâu. Chờ con xông đất.', 'Chưa ai vô nhà mô. Chờ con xông đất.'),
+    many: ways('Con khuân cả cái chợ về đấy à?', 'Con khiêng nguyên cái chợ về hả?', 'Con khiêng cả cái chợ về à?'),
+    some: ways('Vẽ chuyện! Mua làm gì cho tốn tiền.', 'Bày đặt! Mua chi cho tốn tiền.', 'Bày vẽ! Mua chi cho tốn tiền.'),
+    few: ways('Gầy quá con ạ.', 'Sao ốm dữ vậy con.', 'Răng ốm rứa con.'),
+    none: ways('Về tay không à? … Con về là quà rồi.', 'Về tay không hả? … Con về là có quà rồi.'),
+    noGoat: ways('Thế con dê đâu rồi?', 'Ủa con dê đâu rồi?', 'Rứa con dê mô rồi?'),
+    itWalked: ways('Ơ, nó tự đi bộ về kìa.', 'Trời, nó tự đi bộ về kìa.', 'Ơ, hắn tự đi bộ về tề.'),
     last: 'Con về là được rồi.',
     about: {
       fridge: 'Nhà có tủ lạnh rồi mà con.',
-      washer: 'Mẹ giặt tay quen rồi, sạch hơn.',
-      tv: 'To thế! Từ nay bố con quên cả ăn cơm.',
-      rice: 'Nhà mình trồng lúa mà con chở gạo về à?',
+      washer: ways('Mẹ giặt tay quen rồi, sạch hơn.'),
+      tv: ways('To thế! Từ nay bố con quên cả ăn cơm.', 'Bự dữ! Từ nay ba con quên ăn cơm luôn.', 'To rứa! Từ ni bố con quên cả ăn cơm.'),
+      rice: ways('Nhà mình trồng lúa mà con chở gạo về à?', 'Nhà mình làm ruộng mà con chở gạo về hả?'),
       hens: 'Thả ra vườn chơi với mười hai con kia đi.',
-      goat: 'Sao nó cứ nhìn quyển lịch nhà mình thế?',
-      fish: 'Ông Táo lên trời cả tuần rồi con ạ.',
-      melon: 'Đã gõ thử chưa đấy?',
-      speaker: 'Kiểu này cả xóm chuyển nhà mất.',
-      stools: 'May quá, mai đỡ phải sang hàng xóm mượn ghế.',
-      fan: 'Rét thế này mà con mua quạt à?',
-      teddy: 'Mua cho ai đây? Có người yêu rồi à?',
-      blanket: 'Chăn con công! Hàng xịn đấy.',
-      cookies: 'Hay quá, mẹ đang thiếu hộp đựng kim chỉ.',
-      suitcase: 'Toàn quần áo bẩn chứ gì?',
-      banhchung: 'Mẹ vừa gói bốn chục cái. Giờ thành bốn hai.',
-      kumquat: 'Còn nguyên quả. Khéo thế, giống mẹ.',
-      peach: 'Ngoài này rét, nó có chịu nở không con?',
-      soda: 'Bọn trẻ con thức đến rằm mất.',
+      goat: ways('Sao nó cứ nhìn quyển lịch nhà mình thế?', 'Sao nó cứ ngó cuốn lịch nhà mình hoài vậy?', 'Răng hắn cứ nhìn cuốn lịch nhà mình rứa?'),
+      fish: ways('Ông Táo lên trời cả tuần rồi con ạ.', 'Ông Táo về trời cả tuần rồi con ơi.', 'Ông Táo về trời cả tuần rồi con ơi.'),
+      melon: ways('Đã gõ thử chưa đấy?', 'Có gõ thử chưa đó?', 'Có gõ thử chưa đó?'),
+      speaker: ways('Kiểu này cả xóm chuyển nhà mất.', 'Kiểu này cả xóm dọn nhà đi hết.'),
+      stools: ways('May quá, mai đỡ phải sang hàng xóm mượn ghế.', 'Hên quá, mai khỏi qua hàng xóm mượn ghế.', 'May quá, mai khỏi qua hàng xóm mượn ghế.'),
+      fan: ways('Rét thế này mà con mua quạt à?', 'Quạt cũ nhà mình còn chạy ro ro mà con.', 'Lạnh ri mà con mua quạt à?'),
+      teddy: ways('Mua cho ai đây? Có người yêu rồi à?', 'Mua cho ai đây? Có bồ rồi hả?'),
+      blanket: ways('Chăn con công! Hàng xịn đấy.', 'Mền con công! Hàng xịn đó nghen.', 'Mền con công! Hàng xịn đó.'),
+      cookies: ways('Hay quá, mẹ đang thiếu hộp đựng kim chỉ.'),
+      suitcase: ways('Toàn quần áo bẩn chứ gì?', 'Toàn đồ dơ không chứ gì?', 'Toàn áo quần dơ chứ chi?'),
+      banhchung: ways('Mẹ vừa gói bốn chục cái. Giờ thành bốn hai.', 'Má mới gói bốn chục đòn bánh tét. Có thêm bánh chưng cho vui.'),
+      kumquat: ways('Còn nguyên quả. Khéo thế, giống mẹ.', 'Còn nguyên trái. Khéo dữ, giống má.', 'Còn nguyên trái. Khéo rứa, giống mẹ.'),
+      peach: ways('Ngoài này rét, nó có chịu nở không con?', 'Nhà có cây mai rồi. Giờ nó có đôi.'),
+      soda: ways('Bọn trẻ con thức đến rằm mất.', 'Tụi nhỏ thức tới rằm luôn quá.', 'Bọn nhỏ thức tới rằm mất.'),
       jug: 'Nhà có giếng mà con.',
     },
   },

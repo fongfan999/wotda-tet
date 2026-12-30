@@ -1,10 +1,11 @@
-import { GIFTS } from '../src/sim/gifts.ts'
 import { between, rng } from '../src/sim/rng.ts'
-import { BASKET, DT, MAX_SPEED, RACK, Trip } from '../src/sim/trip.ts'
+import { goodSpot } from '../src/sim/spot.ts'
+import { BASKET, DT, MAX_SPEED, Trip } from '../src/sim/trip.ts'
 
-export type Packer = 'careless' | 'careful'
-/** `patient` is a person who has found out that somebody brings back what they have lost if they stop. */
-export type Rider = 'flat out' | 'person' | 'patient' | 'careful'
+/** `sure`: every gift goes where the game would put it, with a tap. */
+export type Packer = 'careless' | 'careful' | 'sure'
+/** A `hopper` hops over what is in the way, not always at the right moment. An `ace` always does, and tells the ducks to hurry. `patient` is a person who has found out that somebody brings back what they have lost if they stop. */
+export type Rider = 'flat out' | 'person' | 'patient' | 'careful' | 'hopper' | 'ace'
 
 export interface Outcome {
   packed: number
@@ -17,37 +18,26 @@ export interface Outcome {
   losses: string[]
   /** How often somebody has brought something back. */
   returned: number
-}
-
-/** Where a careful person would put the next gift: low and level, near the middle of the rack. */
-export function goodSpot(trip: Trip): { x: number; turns: number } {
-  const id = trip.next!
-  const { w, h } = GIFTS[id]
-  if (w <= 0.42 && h <= 0.42 && trip.surface(BASKET.x, 0.2) < BASKET.y + 0.45) return { x: BASKET.x, turns: 0 }
-  const turns = h > w * 1.3 && id !== 'kumquat' && id !== 'peach' && id !== 'fan' ? 1 : 0
-  const across = turns ? h : w
-  let best = -0.7
-  let low = Infinity
-  for (let x = RACK.back + 0.1; x <= RACK.front - 0.05; x += 0.05) {
-    const spots = [-0.42, -0.2, 0, 0.2, 0.42].map((k) => trip.surface(x + k * across, 0.02))
-    const top = Math.max(...spots)
-    const gaps = spots.reduce((sum, y) => sum + Math.min(1, top - y), 0) / spots.length
-    const score = top + gaps * 0.9 + Math.abs(x + 0.72) * 0.1
-    if (score < low) [low, best] = [score, x]
-  }
-  return { x: best, turns }
+  /** Seconds left of the year at the gate, envelopes caught out of all of them, and the longest row without a mistake. */
+  left: number
+  envelopes: number
+  row: number
 }
 
 /** Plays one whole trip without a screen. `limit` stops packing after that many gifts. */
-export function play(seed: number, packer: Packer, rider: Rider, limit = 99): Outcome {
+export function play(seed: number, packer: Packer, rider: Rider, limit = 99, years = 1): Outcome {
   const r = rng(seed * 7919 + packer.length * 31 + rider.length)
-  const trip = new Trip(seed)
+  const trip = new Trip(seed, { years })
   const run = (seconds: number): void => {
     for (let t = 0; t < seconds; t += DT) trip.step()
   }
   run(0.5)
   for (let n = 0; trip.next && n < limit; n++) {
     if (packer === 'careless') trip.drop(between(r, -1, -0.2), 0)
+    else if (packer === 'sure') {
+      const { x, turns } = goodSpot(trip)
+      trip.drop(x, turns, true)
+    }
     else {
       const { x, turns } = goodSpot(trip)
       trip.drop(x === BASKET.x ? x : x + between(r, -0.03, 0.03), turns)
@@ -64,7 +54,11 @@ export function play(seed: number, packer: Packer, rider: Rider, limit = 99): Ou
   const losses: string[] = []
   let returned = 0
   let waits = false
-  while (trip.phase === 'ride' && seconds < 360) {
+  let row = 0
+  const hops = rider === 'hopper' || rider === 'ace'
+  /** Where this rider leaves the road before each obstacle: too soon or too late now and then. */
+  const nerves = new Map(trip.road.hazards.map((z) => [z, rider === 'ace' ? 0 : between(r, -0.13, 0.13)]))
+  while (trip.phase === 'ride' && seconds < 900) {
     let allowed = MAX_SPEED
     if (rider !== 'flat out')
       for (const z of trip.road.hazards) {
@@ -73,13 +67,20 @@ export function play(seed: number, packer: Packer, rider: Rider, limit = 99): Ou
         if (!noticed.get(z) && gap > 4.5) continue
         const crossing = trip.crossings.find((c) => c.hazard === z)
         if (crossing && crossing.progress >= 1) continue
+        if (hops && z.safe && z.kind !== 'planks') {
+          const jump = trip.speed * (0.33 + nerves.get(z)!)
+          if (z.x - trip.x < jump + 0.12 && z.x - trip.x > 0) trip.hop()
+          // Whoever has come down too soon has nothing left but the brakes.
+          if (trip.speed > 5 || trip.air) continue
+        }
+        if (rider === 'ace' && crossing && crossing.progress > 0) trip.beep()
         allowed = Math.min(allowed, Math.sqrt(z.safe ** 2 + 2 * 2.4 * Math.max(0, gap - 0.4)))
       }
     if (rider !== 'flat out')
       for (const m of trip.meetings) {
         if (m.state !== 'on') continue
         // Whoever has met one ninja lets go at the signal.
-        if (m.who === 'ninja' && (m.beat === 'brake' || m.beat === 'turns' || (m.beat === 'signal' && (rider === 'careful' || m.look > 0)))) allowed = Math.min(allowed, 2.5)
+        if (m.who === 'ninja' && (m.beat === 'brake' || m.beat === 'turns' || (m.beat === 'signal' && (rider === 'careful' || hops || m.look > 0)))) allowed = Math.min(allowed, 2.5)
         if (m.who === 'police' && m.beat !== 'go' && m.beat !== 'gone') allowed = Math.min(allowed, Math.sqrt(2 * 2.4 * Math.max(0, m.x - trip.x - 3)))
         if (m.who === 'coach' && m.beat !== 'away' && rider === 'careful') allowed = Math.min(allowed, 4.5)
       }
@@ -92,6 +93,7 @@ export function play(seed: number, packer: Packer, rider: Rider, limit = 99): Ou
     trip.gas = allowed > 0 && trip.speed < allowed
     trip.step()
     seconds += DT
+    row = Math.max(row, trip.row)
     tilt = Math.max(tilt, Math.abs(trip.chassis.getAngle() - trip.road.slope(trip.x)))
     for (const e of trip.drain()) {
       if (e.kind === 'returned') returned++
@@ -105,5 +107,5 @@ export function play(seed: number, packer: Packer, rider: Rider, limit = 99): Ou
       }
     }
   }
-  return { packed, home: trip.aboard.length, seconds, clock: trip.clock, stuck: trip.phase !== 'home', lostBy, tilt, losses, returned }
+  return { packed, home: trip.aboard.length, seconds, clock: trip.clock, stuck: trip.phase !== 'home', lostBy, tilt, losses, returned, left: trip.left, envelopes: trip.caught.size / Math.max(1, trip.road.envelopes.length), row }
 }

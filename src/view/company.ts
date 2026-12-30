@@ -68,7 +68,7 @@ export class CompanyPainter {
     if (trip.meetings.some((m) => m.who === 'police' && m.state === 'over')) soon.add('gear')
     if (trip.x < 26) soon.add('street')
     // The bear's grandmother lives next door to nobody else you know.
-    const door = BEARS.at(-1)!.door! - trip.x
+    const door = (BEARS.at(-1)?.door ?? Infinity) - trip.x
     if (door > -12 && door < SOON) soon.add('friends')
     soon.add('animals')
     // Nobody comes by any more that night.

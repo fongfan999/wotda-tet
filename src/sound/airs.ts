@@ -420,6 +420,22 @@ function rope(h: Here, f: number, peak: number): Act {
   }
 }
 
+/** A wave runs up the sand and back again. */
+const surf = (h: Here, peak = 0.6): Act => (at) => {
+  h.puff(at, 2.7, [520, 1700, 900], peak, { attack: 0.8, q: 0.5, pan: [-0.3, 0.3] })
+  h.puff(at + 1.2, 1.9, [3900, 2500], peak * 0.35, { attack: 0.35 })
+}
+/** Small talk in a tree. */
+const chatter = (h: Here, low: number, high: number, peak: number): Act => (at) => {
+  const pan = between(h.r, -0.7, 0.7)
+  h.few(at, [3, 7], [0.07, 0.16], (at) => {
+    const f = between(h.r, low, high)
+    h.tone(at, 0.07, [f, f * between(h.r, 0.85, 1.3), f * 0.95], peak, { attack: 0.008, hold: 0.02, pan })
+  })
+}
+/** A small boat with a big engine, going past. */
+const longtail = (h: Here, to?: AudioNode): Act => (at) => h.run('diesel', at, 3.4, [1.3, 1.42, 1.4, 1.36, 1.2], 0.5, { attack: 0.9, hold: 1.1, ...(to && { to }) })
+
 const AIRS: Record<Scenery, (h: Here) => readonly Now[]> = {
   /** Six in the morning. The street is swept for the people who are about to leave it. */
   city: (h) => {
@@ -466,6 +482,71 @@ const AIRS: Record<Scenery, (h: Here) => readonly Now[]> = {
     return [[0.5, 6, 7.5, coucal], [3.6, 6, 8, rope(h, 46, 0.8)]]
   },
 
+  /** The first sea on the way. Children, and somebody who sells corn. */
+  vungtau: (h) => {
+    h.loop('crowd', 0.08, 1.3, h.filter('bandpass', 1100, 0.6, h.side(0.4)))
+    const gull: Act = (at) => { for (let k = 0; k < 3; k++) h.call(at + k * 0.34, 0.28, [1020 - k * 30, 1500 - k * 60, 930], 'e', 0.55 * (1 - k * 0.2), { attack: 0.03, hold: 0.1, pan: -0.5 }) }
+    return [[0, 3.2, 4.2, surf(h, 0.8)], [0.8, 3.5, 5.5, gull]]
+  },
+  /** Cicadas on the rocks, and the sea far below. */
+  vinhhy: (h) => {
+    h.loop('thorns', 0.05, 1, h.gusts(1, 0.45))
+    const bell: Act = (at) => h.few(at, [2, 4], [0.12, 0.26], (at) => h.hit('goat bell', at, between(h.r, 0.08, 0.16), between(h.r, 0.9, 1.25)))
+    return [[0.1, 4, 5.4, surf(h, 0.7)], [1.4, 3, 5, bell]]
+  },
+  /** The wind lives here. */
+  eogio: (h) => {
+    const wind = h.filter('bandpass', 460, 2.4)
+    h.loop('noise', 0.2, 1, wind)
+    h.wander(wind.frequency, 220, 0.9)
+    const flags: Act = (at) => h.few(at, [4, 8], [0.06, 0.12], (at) => h.puff(at, 0.08, [1500, 600], 0.45, { attack: 0.004, q: 1.1, pan: 0.5 }))
+    return [[0, 3.6, 4.6, surf(h, 0.9)], [0.7, 2, 3.4, flags]]
+  },
+  lyson: (h) => {
+    h.loop('noise', 0.05, 1, h.filter('bandpass', 2400, 0.6, h.gusts(1, 0.5)))
+    const mast: Act = (at) => h.few(at, [2, 3], [0.15, 0.3], (at) => h.hit('ting', at, between(h.r, 0.05, 0.1)))
+    return [[0, 3.8, 5, surf(h, 0.8)], [1.2, 3, 4.6, mast]]
+  },
+  /** A wide river, a ferry, and a magpie-robin. */
+  lam: (h) => {
+    h.loop('noise', 0.04, 1, h.filter('bandpass', 2200, 0.6, h.gusts(1, 0.5)))
+    return [[0.4, 9, 12, longtail(h)], [0.8, 2.2, 3.8, chatter(h, 2300, 3300, 0.14)], [2, 5, 8, rope(h, 52, 0.4)]]
+  },
+  /** Every sound comes back from an island. */
+  halong: (h) => {
+    const rocks = h.echo(0.55, 0.45, 1400)
+    const hoot: Act = (at) => { for (const f of [147, 185, 220]) h.tone(at, 1.7, [f * 0.985, f, f, f * 0.99], 0.12, { type: 'sawtooth', attack: 0.12, hold: 1, pan: -0.3, to: rocks }) }
+    return [[0.2, 1.2, 2.2, (at) => h.puff(at, 0.3, [420, 260], 0.7, { attack: 0.03, q: 2 })], [1.6, 11, 14, hoot], [2.8, 6, 8, rope(h, 40, 0.5)]]
+  },
+  /** Somebody plays a leaf on the next hill. */
+  terraces: (h) => {
+    h.loop('crickets', 0.04)
+    const hills = h.echo(0.6, 0.4, 1500)
+    const flute: Act = (at) => { let w = 0; for (const [f, long] of [[523.3, 0.4], [587.3, 0.3], [784, 1.2]] as const) { sao(h.ctx, hills, h.noise, at + w, long, f, 0.2, w ? 1 : 1.1); w += long } }
+    const bell: Act = (at) => h.few(at, [2, 4], [0.2, 0.4], (at) => h.hit('goat bell', at, 0.16, 0.55))
+    return [[0.9, 7, 9, flute], [0.4, 2.4, 4, bell]]
+  },
+  /** Gongs, far away. */
+  highland: (h) => {
+    h.loop('leaves', 0.3, 1, h.gusts(1, 0.5))
+    const house = h.echo(0.42, 0.4, 900)
+    const gongs: Act = (at) => [0, 0.42, 0.84, 1.05, 1.47].forEach((w, k) => h.hit('temple bell', at + w, 0.22, [1.6, 2, 2.4, 2, 1.6][k]!, house))
+    return [[0.6, 5.5, 7, gongs], [0.9, 2, 3.4, chatter(h, 2600, 4200, 0.12)]]
+  },
+  /** Water, wings, and a boat between the flowers. */
+  mekong: (h) => {
+    h.loop('bubbles', 0.12, 0.8)
+    const wing = h.filter('bandpass', 720, 0.8)
+    const bee: Act = (at) => { const f = between(h.r, 190, 235); h.tone(at, 1.6, [f, f * 1.12, f * 0.97, f * 1.1], 0.22, { type: 'sawtooth', attack: 0.6, hold: 0.4, pan: [-0.8, 0.8], to: wing }) }
+    return [[0.4, 7, 9, longtail(h)], [0.7, 2, 3.4, bee], [1.1, 2, 3.2, chatter(h, 2100, 3600, 0.13)]]
+  },
+  /** Five in the morning on the water, and everybody is shouting what they have. */
+  market: (h) => {
+    h.loop('crowd', 0.2, 1.05, h.filter('bandpass', 800, 0.5))
+    h.loop('bubbles', 0.12, 0.7)
+    const calls: Act = (at) => { h.call(at, 0.3, [380, 420], 'ơ', 0.9, { attack: 0.03, hold: 0.15, pan: -0.4 }); h.call(at + 0.32, 0.8, [470, 440, 392], 'a', 0.9, { attack: 0.03, hold: 0.4, pan: -0.4 }) }
+    return [[0.2, 4, 6, longtail(h)], [1.2, 4, 6, calls]]
+  },
   dunes: (h) => {
     const wind = h.filter('bandpass', 520, 3)
     h.loop('noise', 0.13, 1, wind)
@@ -736,7 +817,7 @@ function fire(h: Here, at: number): void {
 
 /** In decibels, so that they are all equally far away: 13 under the music, and a little less where there is none. Measured, see airlook.ts. */
 const LOUD: Record<Scenery, number> = {
-  city: -22.3, rubber: -21.8, dunes: -13.5, cham: -14.6, bay: -17.6, cape: -19.1, mai: -18.9, lantern: -21.2,
+  city: -22.3, vungtau: -17.5, vinhhy: -16, eogio: -17, lyson: -16, lam: -15.5, halong: -15.5, terraces: -14, highland: -16, mekong: -16.5, market: -19.5, rubber: -21.8, dunes: -13.5, cham: -14.6, bay: -17.6, cape: -19.1, mai: -18.9, lantern: -21.2,
   dragon: -24.0, pass: -18.0, river: -18.6, caves: -13.6, doong: -15.6, ngang: -12.0, karst: -14.6, village: -15.6,
   morning: -16.4,
 }

@@ -4,8 +4,8 @@ import { PARKED, PORCH } from './sim/meetings.ts'
 import type { Trip } from './sim/trip.ts'
 import { MUM_X, PUT_DOWN } from './scene.ts'
 import type { Sound } from './sound.ts'
-import { FRIDGE, HOME, LEAVE, LEAVING, found, radioHome, snoring, type Line, type Message } from './story.ts'
-import { daysLeft, tetDay, yearLong, type Words } from './text.ts'
+import { FRIDGE, SCENE, LEAVE, LEAVING, found, radioHome, snoring, type Line, type Message } from './story.ts'
+import { WORDS, daysLeft, tetDay, yearLong, type Words } from './text.ts'
 import { CALENDAR, type View } from './view.ts'
 import { COMPANIES } from './cast/index.ts'
 import { CARRIED, HANGS } from './view/load.ts'
@@ -20,7 +20,7 @@ export interface Stagehand {
   wait(seconds: number): Promise<void>
   /** Until something has happened, or a tap says that it need not be watched any longer. */
   until(happened: () => boolean): Promise<void>
-  say(who: ActorId, line: Line | (() => string)): Promise<void>
+  say(who: ActorId, line: Line): Promise<void>
   /** Big, at the top of the page. */
   caption(name?: string, line?: string): void
   /** A page comes off the calendar. */
@@ -65,7 +65,7 @@ const TRAY = LENGTH + 7.65
 const STOOL = LENGTH + 10.5
 /** Where they sit down in the end. */
 const TABLE = LENGTH + 6.4
-/** You, off your motorbike after 1,700 kilometres, with your helmet in your hand. */
+/** You, off your motorbike after all those kilometres, with your helmet in your hand. */
 const YOU = { company: 'you', stride: ['youWalk0', 'youWalk1'], pace: 2.3 } as const
 
 /** The goat on its own four feet, with whatever it has on its head. */
@@ -117,7 +117,7 @@ export async function homecoming(s: Stagehand, f: Facts): Promise<void> {
   const first = !f.trips
   const bike = trip.x
   const put = yard.put.bind(yard)
-  const words = (pick: (t: Words) => string) => (): string => pick(s.words())
+  const words = (pick: (t: Words) => string): Line => ({ vi: pick(WORDS.vi), en: pick(WORDS.en) })
   const helmet = trip.helmet === 'goat'
 
   if (!yard.has('mum')) waiting(view)
@@ -166,7 +166,7 @@ export async function homecoming(s: Stagehand, f: Facts): Promise<void> {
       put('mum', { pose: 'mumSmile', to: bike + 1.7, flip: false })
       await wait(1.7)
       sound.bleat()
-      await say('dad', tetDay(0, new Date()).getUTCFullYear() === 2027 ? HOME.first : HOME.firstAny)
+      await say('dad', tetDay(0, new Date()).getUTCFullYear() === 2027 ? SCENE.first : SCENE.firstAny)
     }
     // Everybody knows the way in, and the bowl has been ready for an hour.
     const up = { up: DEEP, pace: 3.2 }
@@ -183,14 +183,18 @@ export async function homecoming(s: Stagehand, f: Facts): Promise<void> {
       view.shot = 'gran'
       await wait(1.2)
       put('gran', { pose: 'granEye' })
-      await say('gran', HOME.awake)
+      await say('gran', SCENE.awake)
       put('gran', { pose: 'granCake' })
     }
     view.shot = 'bowl'
     await wait(1.1)
+    if (f.late) {
+      sound.hush(1)
+      await say('mum', SCENE.kept)
+    }
   }
   sound.hush(1)
-  await s.ask(HOME.eaten, HOME.notYet)
+  await s.ask(SCENE.eaten, SCENE.notYet)
 
   // Midnight. Everybody stands where a family stands for a photograph.
   s.caption()
@@ -217,18 +221,18 @@ export async function homecoming(s: Stagehand, f: Facts): Promise<void> {
     s.radio(undefined)
     await wait(0.5)
   }
-  if (!f.home.length) await say('dad', HOME.dog)
+  if (!f.home.length) await say('dad', SCENE.dog)
   if (first || f.trips % 2) await money(s)
   await enough(s, words((t) => t.mum.last))
   put('dad', { pose: 'dadLaugh' })
-  await say('dad', HOME.smile)
+  await say('dad', SCENE.smile)
 }
 
 /** Everybody in one row, from the left: Dad, you, Mum, Gran, your sister, Tí. */
 const ROW = { you: LENGTH + 5.6, mum: LENGTH + 6.38, gran: LENGTH + 7.12 }
 
 /** She says it once a year, and she has to do something with her hands while she says it. */
-async function enough({ view, wait, say }: Stagehand, words: () => string): Promise<void> {
+async function enough({ view, wait, say }: Stagehand, words: Line): Promise<void> {
   const { yard } = view
   const put = yard.put.bind(yard)
   if (yard.has('you')) {
@@ -257,13 +261,13 @@ async function money({ view, sound, wait, say }: Stagehand): Promise<void> {
   if (yard.has('you')) put('you', { pose: 'youStand' })
   put('gran', { pose: 'granMoney', flip: false })
   put('sister', { to: LENGTH + 8.6 })
-  await say('gran', HOME.lucky)
+  await say('gran', SCENE.lucky)
   put('ti', { pose: 'tiMoney', to: ROW.gran + 0.62, up: NEAR, flip: true, pace: 4.4 })
   sound.pluck(9, 0, 0.12)
   await wait(0.7)
   // Mum is quicker, and she comes from behind.
   put('mum', { pose: 'mumMoney', to: ROW.gran - 0.28, up: DEEP, pace: 3, flip: false })
-  await say('mum', HOME.keep)
+  await say('mum', SCENE.keep)
   put('mum', { pose: 'mumPocket', to: ROW.mum, up: FAR_EDGE * 0.8 })
   put('ti', { pose: 'tiRobbed' })
   put('gran', { pose: 'granEye', flip: true })
@@ -313,21 +317,21 @@ async function unwrap({ view, sound, wait, say }: Stagehand, bike: number): Prom
   put('sister', { pose: 'sister3' })
   sound.cloth()
   await wait(0.5)
-  await say('sister', HOME.signalled)
-  await say('sister', HOME.behind)
-  await say('sister', HOME.holes)
+  await say('sister', SCENE.signalled)
+  await say('sister', SCENE.behind)
+  await say('sister', SCENE.holes)
   // Somebody has been standing behind the door post all this time.
   sound.hush(1)
   put('ti', { pose: 'tiStand', to: SISTER + 0.8, up: FAR_EDGE * 0.8, flip: true })
-  await say('ti', HOME.mother)
+  await say('ti', SCENE.mother)
   yard.remove('sister')
   put('ti', { pose: 'tiHug', at: SISTER + 0.3, flip: false, up: FAR_EDGE * 0.8 })
   await wait(2.2)
   put('sister', { company: 'ninja', pose: 'sister4', at: SISTER, flip: false, up: FAR_EDGE * 0.8 })
   put('ti', { pose: 'tiStand', at: SISTER + 0.85, flip: true })
-  await say('sister', HOME.tall)
+  await say('sister', SCENE.tall)
   sound.hush(0)
-  await say('ti', HOME.night)
+  await say('ti', SCENE.night)
 }
 
 async function meetAgain({ view, wait, say }: Stagehand, bike: number, late: boolean): Promise<void> {
@@ -336,16 +340,16 @@ async function meetAgain({ view, wait, say }: Stagehand, bike: number, late: boo
   put('dad', { pose: 'dadStand', to: LENGTH + 5.45, pace: 3.4 })
   put('mum', { pose: 'mumSmile', to: bike + 1.5, up: FAR_EDGE * 0.8, flip: false })
   put('sister', { pose: 'sister3' })
-  await say('sister', late ? HOME.latest : HOME.early)
+  await say('sister', late ? SCENE.latest : SCENE.early)
   put('sister', { pose: 'sister4', flip: false })
   if (view.yard.has('you')) put('you', { pose: 'youStand', to: bike + 0.8 })
   put('ti', { pose: 'tiStand', to: SISTER + 0.85, up: FAR_EDGE * 0.8, flip: true })
   await wait(0.5)
-  await say('sister', HOME.taller)
+  await say('sister', SCENE.taller)
 }
 
 /** Mum counts what is left, and has something to say about it. */
-async function count(s: Stagehand, f: Facts, words: (pick: (t: Words) => string) => () => string, helmet: boolean): Promise<void> {
+async function count(s: Stagehand, f: Facts, words: (pick: (t: Words) => string) => Line, helmet: boolean): Promise<void> {
   const { view, sound, wait, say } = s
   const { yard, load } = view
   const put = yard.put.bind(yard)
@@ -395,7 +399,7 @@ async function count(s: Stagehand, f: Facts, words: (pick: (t: Words) => string)
   }
   if (goat && helmet) {
     shows('goat')
-    await say('mum', HOME.helmet)
+    await say('mum', SCENE.helmet)
   } else if (goat && !f.about.length) {
     shows('goat')
     await say('mum', words((t) => t.mum.about.goat))
@@ -444,13 +448,13 @@ async function lastMinute(s: Stagehand, f: Facts): Promise<void> {
   view.shot = 'gran'
   await wait(0.9)
   put('gran', { pose: 'granEye' })
-  await say('gran', HOME.awake)
+  await say('gran', SCENE.awake)
   put('gran', { pose: 'granCake' })
   sound.pluck(9, 0, 0.12)
   await wait(1.1)
   view.shot = 'page'
   await wait(0.5)
-  await say('dad', HOME.tear)
+  await say('dad', SCENE.tear)
   s.caption()
   view.day = 1
   // Long enough to see what is on the new one: your goat.
@@ -464,10 +468,10 @@ async function lastMinute(s: Stagehand, f: Facts): Promise<void> {
     put('ti', { to: CALENDAR + 1.4, flip: true, up: NEAR, pace: 4.4 })
     if (yard.has('you')) put('you', { pose: 'youStand', flip: true })
     await wait(0.75)
-    await say('ti', HOME.ate)
+    await say('ti', SCENE.ate)
     put('dad', { pose: 'dadLaugh' })
     await wait(0.5)
-    await (tetDay(0, new Date()).getUTCFullYear() === 2027 ? say('dad', HOME.allowed) : wait(0.4))
+    await (tetDay(0, new Date()).getUTCFullYear() === 2027 ? say('dad', SCENE.allowed) : wait(0.4))
   }
   // Nothing. Only the rain.
   put('gran', { pose: 'granEye' })

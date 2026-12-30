@@ -5,7 +5,7 @@ import { PLACES, type Scenery } from '../sim/road.ts'
 /** What the players need to know about the moment. */
 export interface Scene {
   place: Scenery
-  phase: 'room' | 'pack' | 'ride' | 'gate' | 'yard' | 'midnight' | 'after' | 'bye'
+  phase: 'room' | 'pack' | 'ride' | 'gate' | 'yard' | 'midnight' | 'after' | 'bye' | 'lull'
   /** How far through the place, 0 to 1. In the village the gate is at 1. */
   progress: number
   /** 0 is usual, 1 is silence: somebody is speaking, or nobody should. Coming home and midnight are played all the same. */
@@ -36,6 +36,17 @@ export const TUNE: readonly Bar[] = [
   [['hò', 4]],
 ]
 const ALMOST = TUNE[6]!
+/**
+ * The other tune: a lullaby, for one string. It goes along the words every mother in the south knows, and nobody knows who made them:
+ * "Ầu ơ… Ví dầu cầu ván đóng đinh, cầu tre lắt lẻo gập ghềnh khó đi. Khó đi mẹ dắt con đi, con đi trường học, mẹ đi trường đời."
+ */
+export const LULLABY: readonly Bar[] = [
+  [['xê', 1.5], ['cống', 0.5], ['xê', 6]],
+  [['cống', 1], ['xê', 1], ['xê', 1], ['liu', 1]], [['liu', 1], ['cống', 1], ['xê', 2]],
+  [['xê', 1], ['xang', 1], ['liu', 1], ['cống', 1]], [['xự', 1], ['xang', 1], ['liu', 1], ['xê', 3]],
+  [['liu', 1], ['xê', 1], ['xự', 1], ['liu', 1]], [['xê', 1], ['xê', 3]],
+  [['xê', 1], ['xê', 1], ['xang', 1], ['hò', 1.5]], [['xự', 1], ['xê', 1], ['xang', 1], ['hò', 5]],
+]
 
 /** What happens on the road instead of the last two bars. */
 interface Ending { bars: readonly [Bar, Bar]; horn?: true }
@@ -95,6 +106,16 @@ const ROAD: Partial<Record<Scenery, Dress>> = {
   city: { beat: 0.5, lead: 'tranh', loud: 0.66, frills: 0.9, drum: 'T..t..t.T.t...c.', clap: 'x.x.x.x.x.x.x.xx', low: 'L.......L...l...' },
   // Row after row after row.
   rubber: { beat: 0.56, lead: 'tranh', loud: 0.76, frills: 0.4, drum: 't.......t.....t.', clap: '....x.......x...', low: 'L...l...L...l...' },
+  vungtau: { beat: 0.52, lead: 'tranh', loud: 0.74, frills: 0.8, drum: 'T...t...T.t.t...', clap: '..x...x...x...x.', low: 'L.......l...m...' },
+  vinhhy: { beat: 0.56, lead: 'tranh', loud: 0.74, frills: 1, drum: 'T..t..t.T..t....', clap: '..x...x...x...x.', low: 'L...m...l...m...' },
+  eogio: { beat: 0.54, lead: 'sao', loud: 0.76, frills: 0.8, drum: 'T...t.t.T...t.t.', clap: '..x...x...x...x.', low: 'L.......l...m...' },
+  lyson: { beat: 0.62, lead: 'tranh', loud: 0.74, frills: 0.7, drum: 't.......t...t...', clap: '......x.......x.', low: 'L...m...l...m...' },
+  lam: { beat: 0.82, lead: 'bau', loud: 0.5, drum: 't...............', low: 'L.......l...m...' },
+  halong: { beat: 0.7, lead: 'tranh', loud: 0.78, frills: 0.6, clap: '......x.......x.', low: 'L...m...l...m...', echo: 0.3 },
+  terraces: { beat: 0.72, lead: 'sao', loud: 0.8, up: 1, frills: 0.7, drum: 't.......t.......', low: 'L.......l.......', echo: 0.35 },
+  highland: { beat: 0.58, lead: 'tranh', loud: 0.74, frills: 0.4, drum: 'T..T..t.T..T..t.', low: 'L.......l.......', echo: 0.25 },
+  mekong: { beat: 0.62, lead: 'tranh', loud: 0.76, frills: 1, south: true, clap: 'x...x...x...x.x.', low: 'L...m...l...m...' },
+  market: { beat: 0.76, lead: 'tranh', loud: 0.76, frills: 0.9, south: true, clap: 'x.......x.......', low: 'L.......l...m...' },
   dunes: { beat: 0.58, lead: 'tranh', loud: 0.75, frills: 1, drum: 'T.......t.......', clap: '..x...x...x...x.', low: 'L.......l.......' },
   cham: { beat: 0.56, lead: 'tranh', loud: 0.73, frills: 0.6, drum: 'T..t.tt.T..t....', clap: '............x.x.', low: 'L.......L.......' },
   bay: { beat: 0.68, lead: 'tranh', loud: 0.74, frills: 0.7, drum: 't...........t...', clap: '......x.......x.', low: 'L...m...l...m...' },
@@ -120,6 +141,7 @@ const INDOORS: Record<Exclude<Scene['phase'], 'ride'>, Dress> = {
   after: { beat: 1.24, lead: 'sao', loud: 0.33, frills: 0.5 },
   // The same three notes as on the evening when Mum asked for the first time. She does not say it now.
   bye: { beat: 1.08, lead: 'sao', loud: 0.42 },
+  lull: { beat: 1.02, lead: 'bau', loud: 0.62, south: true, echo: 0.28 },
 }
 /** Tùng tùng cắc: the lion dances for the dragon while it breathes fire. */
 const LION = { drum: 'T.tTt.T.T.tTt.cc', brass: 'z...z...z...z.z.' }
@@ -138,9 +160,9 @@ function dressOf({ place, phase, progress }: Scene): Dress | undefined {
 // The players -------------------------------------------------------------------------------------
 
 /** What they are asked to play, and when they change over: at once, at the next bar, or when they are done. */
-const CUES = { ask: 'now', street: 'now', road: 'now', almost: 'bar', home: 'now', rest: 'page', whole: 'now', slow: 'page' } as const
+const CUES = { ask: 'now', street: 'now', road: 'now', almost: 'bar', home: 'now', rest: 'page', whole: 'now', slow: 'page', lull: 'now' } as const
 type Cue = keyof typeof CUES
-const PHASES = { room: 'ask', pack: 'street', ride: 'road', gate: 'home', yard: 'rest', midnight: 'whole', after: 'slow', bye: 'ask' } as const satisfies Record<Scene['phase'], Cue>
+const PHASES = { room: 'ask', pack: 'street', ride: 'road', gate: 'home', yard: 'rest', midnight: 'whole', after: 'slow', bye: 'ask', lull: 'lull' } as const satisfies Record<Scene['phase'], Cue>
 
 type Frill = 'slide' | 'grace' | 'octave' | 'tremble' | undefined
 interface Note { at: number; long: number; n: number; loud: number; frill: Frill }
@@ -279,10 +301,12 @@ export class Music {
     // In Saigon the first thing that happens to a tune is a horn.
     const ending = this.round || cue !== 'road' ? this.endings[this.round % this.endings.length]! : HORN
     if (road) this.round++
-    const bars: readonly Bar[] = road ? [...TUNE.slice(0, 6), ...ending.bars] : cue === 'ask' ? TUNE.slice(0, 1) : cue === 'almost' ? [ALMOST] : cue === 'home' ? TUNE.slice(6) : cue === 'rest' ? [] : TUNE
+    const bars: readonly Bar[] = road ? [...TUNE.slice(0, 6), ...ending.bars] : cue === 'ask' ? TUNE.slice(0, 1) : cue === 'almost' ? [ALMOST] : cue === 'home' ? TUNE.slice(6) : cue === 'rest' ? [] : cue === 'lull' ? LULLABY : TUNE
     const notes: Note[] = []
+    // She takes the breath she needs. Everybody else keeps to the bars.
+    let next = 0
     bars.forEach((bar, b) => {
-      let at = b * 8
+      let at = cue === 'lull' ? next : b * 8
       for (const [name, eighths] of bar) {
         const long = eighths * 2
         const n = NAMES.indexOf(name as 'hò')
@@ -295,6 +319,7 @@ export class Music {
         })
         at += long
       }
+      next = at
     })
     // The run lands on the first beat of a line.
     const band = dress.lead === 'tranh' || dress.lead === 'all'
@@ -303,12 +328,12 @@ export class Music {
     if (cue === 'rest') for (let at = 0, k = 0; at < 60; at += 6 + 2 * Math.floor(r() * 5), k = (k + 1 + Math.floor(r() * 4)) % 5) {
       notes.push({ at, long: 6, n: OPEN[k]!, loud: at ? 0.7 : 1, frill: undefined })
     }
-    const breath = { ask: 5, street: 4, road: 2, almost: 1, home: 3, rest: 8, whole: 2, slow: 6 }[cue]
+    const breath = { ask: 5, street: 4, road: 2, almost: 1, home: 3, rest: 8, whole: 2, slow: 6, lull: 4 }[cue]
     return {
-      cue, notes, long: (bars.length + breath) * 8,
+      cue, notes, long: (cue === 'lull' ? Math.ceil(next / 8) : bars.length) * 8 + breath * 8,
       low: road || cue === 'almost' ? LOW.road : LOW.home,
       horn: road && ending.horn === true, hole: road && !ending.bars[1].length, home: cue === 'home' || cue === 'whole' || cue === 'slow',
-      again: road || cue === 'ask' || cue === 'rest' || cue === 'slow', sweeps,
+      again: road || cue === 'ask' || cue === 'rest' || cue === 'slow' || cue === 'lull', sweeps,
     }
   }
 
@@ -385,7 +410,7 @@ export class Music {
       return
     }
     const over = page.home && bar >= TUNE.length
-    if (over || page.cue === 'ask' || page.cue === 'almost' || page.cue === 'home' || page.cue === 'slow') return
+    if (over || page.cue === 'ask' || page.cue === 'almost' || page.cue === 'home' || page.cue === 'slow' || page.cue === 'lull') return
     const drum = (this.lion ? LION.drum : dress.drum)?.[two]
     if (drum === 'T') this.strike(this.lion || dress.lead === 'all' ? 'big drum' : 'drum', at, (this.lion ? 0.55 : 0.32) * loud)
     if (drum === 't') this.strike(this.lion ? 'big drum' : 'drum', at, (this.lion ? 0.34 : 0.15) * loud, 1.06)
